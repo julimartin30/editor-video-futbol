@@ -1,0 +1,44 @@
+// Guardado local (IndexedDB): los análisis y, cuando el navegador lo permite,
+// el acceso al archivo de vídeo para no tener que buscarlo cada vez.
+const NOMBRE = 'analisis-video';
+let dbp = null;
+
+function abrir() {
+  if (!dbp) {
+    dbp = new Promise((ok, ko) => {
+      const r = indexedDB.open(NOMBRE, 1);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains('proyectos')) db.createObjectStore('proyectos', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('videos')) db.createObjectStore('videos');
+      };
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => ko(r.error);
+    });
+  }
+  return dbp;
+}
+
+async function op(almacen, modo, fn) {
+  const db = await abrir();
+  return new Promise((ok, ko) => {
+    const tx = db.transaction(almacen, modo);
+    const req = fn(tx.objectStore(almacen));
+    tx.oncomplete = () => ok(req ? req.result : undefined);
+    tx.onerror = () => ko(tx.error);
+    tx.onabort = () => ko(tx.error || new Error('Operación cancelada'));
+  });
+}
+
+export const almacen = {
+  lista: () => op('proyectos', 'readonly', (s) => s.getAll()),
+  leer: (id) => op('proyectos', 'readonly', (s) => s.get(id)),
+  guardar: (p) => op('proyectos', 'readwrite', (s) => s.put(p)),
+  async borrar(id) {
+    await op('proyectos', 'readwrite', (s) => s.delete(id));
+    await op('videos', 'readwrite', (s) => s.delete(id)).catch(() => {});
+  },
+  leerVideo: (id) => op('videos', 'readonly', (s) => s.get(id)),
+  guardarVideo: (id, handle) => op('videos', 'readwrite', (s) => s.put(handle, id)),
+  borrarVideo: (id) => op('videos', 'readwrite', (s) => s.delete(id)),
+};

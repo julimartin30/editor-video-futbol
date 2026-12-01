@@ -1,0 +1,12 @@
+{
+  "name": "Editor de vídeo · Fútbol",
+  "short_name": "Editor vídeo",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f1216",
+  "theme_color": "#0f1216",
+  "lang": "es",
+  "icons": [
+    { "src": "icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
