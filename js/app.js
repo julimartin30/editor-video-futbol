@@ -7,22 +7,14 @@ import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo 
 // Panel por defecto: [nombre, color, tecla, grupo, segundos antes, segundos después, modo]
 // ---------------------------------------------------------------------------
 const PANEL_DEFECTO = [
-  ['Gol a favor', '#22c55e', '1', 'Ataque', 12, 5],
-  ['Ocasión', '#84cc16', '2', 'Ataque', 8, 4],
-  ['Ataque organizado', '#3b82f6', '3', 'Ataque', 12, 4],
-  ['Contraataque', '#06b6d4', '4', 'Ataque', 10, 4],
-  ['Balón parado a favor', '#a855f7', '5', 'Ataque', 5, 8],
-  ['Gol en contra', '#ef4444', 'q', 'Defensa', 12, 5],
-  ['Ocasión rival', '#f97316', 'w', 'Defensa', 8, 4],
-  ['Defensa organizada', '#eab308', 'e', 'Defensa', 10, 4],
-  ['Contraataque rival', '#f59e0b', 'r', 'Defensa', 10, 4],
-  ['Balón parado en contra', '#d946ef', 't', 'Defensa', 5, 8],
-  ['Pérdida', '#f43f5e', 'a', 'Transiciones', 4, 8],
-  ['Recuperación', '#10b981', 's', 'Transiciones', 4, 8],
-  ['Presión', '#0ea5e9', 'd', 'Transiciones', 6, 6],
-  ['Falta', '#94a3b8', 'z', 'Otros', 5, 4],
-  ['Acción individual', '#f2cc00', 'x', 'Otros', 5, 5],
-  ['Jugada (inicio y fin)', '#e5e7eb', 'c', 'Otros', 0, 0, 'manual'],
+  ['Ataque 3-1', '#3b82f6', '1', 'Acciones', 10, 4],
+  ['Ataque 4-0', '#06b6d4', '2', 'Acciones', 10, 4],
+  ['Defensa Posicional', '#ef4444', '3', 'Acciones', 10, 4],
+  ['ABP', '#a855f7', '4', 'Acciones', 4, 8],
+  ['Defensa de ABP', '#d946ef', '5', 'Acciones', 4, 8],
+  ['5x4', '#22c55e', '6', 'Acciones', 10, 5],
+  ['4x5', '#f97316', '7', 'Acciones', 10, 5],
+  ['Situaciones Especiales', '#f2cc00', '8', 'Acciones', 8, 6],
 ];
 
 const panelPorDefecto = () =>
@@ -48,10 +40,11 @@ const lateral = $('#lateral');
 let P = null; // análisis abierto
 let fuente = null; // { url, local }
 let sinCors = false; // vídeo por URL sin permiso para leer la imagen (no hay miniaturas ni exportación)
-let pestana = 'panel';
+let pestana = 'cortes';
+let plantilla = []; // jugadores del equipo (común a todos los análisis)
+let jugAbierto = false;
 let clipAbierto = null;
-let editandoPanel = false;
-const filtros = { cat: '', orden: 'cat', texto: '' };
+const filtros = { cat: '', orden: 'cat', texto: '', jug: '' };
 let seleccion = new Set();
 const pendientes = new Map(); // id de categoría → segundo de inicio (modo inicio/fin)
 const rep = { modo: 'libre', clip: null, lista: null, i: 0, bucle: false };
@@ -138,10 +131,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && P) 
 
 function normalizar(p) {
   p.panel ||= panelPorDefecto();
+  // Análisis vacíos creados con el panel antiguo: pasan al panel nuevo.
+  if (!p.clips?.length && p.panel.length === 16 && p.panel[0]?.nombre === 'Gol a favor') p.panel = panelPorDefecto();
   p.clips ||= [];
   p.listas ||= [];
-  for (const c of p.clips) { c.anotaciones ||= []; c.nota ||= ''; }
-  for (const k of p.panel) { k.modo ||= 'rapido'; k.grupo ||= 'Otros'; }
+  for (const c of p.clips) { c.anotaciones ||= []; c.nota ||= ''; c.nombre ||= ''; c.jugadores ||= []; }
+  for (const k of p.panel) { k.modo ||= 'rapido'; k.grupo ||= 'Acciones'; }
   return p;
 }
 
@@ -202,6 +197,13 @@ $('#in-importar').addEventListener('change', async (e) => {
     const p = JSON.parse(await f.text());
     if (!p || !Array.isArray(p.clips) || !Array.isArray(p.panel)) throw new Error('El archivo no es un análisis de esta aplicación.');
     normalizar(p);
+    if (Array.isArray(p.plantilla)) {
+      // Añade a la plantilla los jugadores del análisis importado que no estén ya.
+      let n = 0;
+      for (const j of p.plantilla) if (j?.id && !plantilla.some((x) => x.id === j.id)) { plantilla.push(j); n++; }
+      if (n) guardarPlantilla();
+    }
+    delete p.plantilla;
     if (!p.id || (await almacen.leer(p.id))) {
       if (p.id && confirm(`Ya tienes «${p.nombre}». ¿Sustituirlo por el importado? (Cancelar = guardarlo como copia)`)) {
         // se sustituye
@@ -225,9 +227,9 @@ async function abrirProyecto(id) {
   $('#estudio').hidden = false;
   document.title = P.nombre + ' · Editor de vídeo';
   $('#nombre-proyecto').value = P.nombre;
-  pestana = 'panel';
+  pestana = 'cortes';
   clipAbierto = null;
-  editandoPanel = false;
+  filtros.cat = filtros.jug = filtros.texto = '';
   seleccion = new Set();
   pendientes.clear();
   salirModo(false);
@@ -252,7 +254,9 @@ $('#btn-volver').addEventListener('click', cerrarProyecto);
 $('#nombre-proyecto').addEventListener('input', (e) => { P.nombre = e.target.value.trim() || 'Análisis'; document.title = P.nombre + ' · Editor de vídeo'; guardar(); });
 
 $('#btn-exportar-json').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(P, null, 1)], { type: 'application/json' });
+  const usados = new Set(P.clips.flatMap((c) => c.jugadores));
+  const datos = { ...P, plantilla: plantilla.filter((j) => !j.baja || usados.has(j.id)) };
+  const blob = new Blob([JSON.stringify(datos, null, 1)], { type: 'application/json' });
   descargar(blob, `analisis_${nombreArchivo(P.nombre)}.json`);
 });
 
@@ -443,7 +447,8 @@ function alternar() {
   if (congelado) { congelado = null; v.play(); return; }
   if (v.paused) {
     const c = rep.clip;
-    if (c && (v.currentTime >= c.fin - 0.05 || v.currentTime < c.inicio - 0.5)) {
+    // Si el vídeo se paró al final del corte, vuelve a empezarlo; si te has movido fuera, sigue desde ahí.
+    if (c && Math.abs(v.currentTime - c.fin) < 0.15) {
       disparadas = new Set();
       irA(c.inicio, true);
       ultimoT = c.inicio;
@@ -644,10 +649,10 @@ function pintarAviso() {
   const k = cat(rep.clip.cat);
   if (rep.modo === 'lista') {
     const n = clipsDeLista(rep.lista).length;
-    el.innerHTML = `<span class="punto" style="--c:${k.color}"></span><span><b>${esc(rep.lista.nombre)}</b> · ${rep.i + 1}/${n} · ${esc(k.nombre)}</span>
+    el.innerHTML = `<span class="punto" style="--c:${k.color}"></span><span><b>${esc(rep.lista.nombre)}</b> · ${rep.i + 1}/${n} · ${esc(rep.clip.nombre || k.nombre)}</span>
       <button type="button" data-av="ant" title="Corte anterior">⏮</button><button type="button" data-av="sig" title="Corte siguiente">⏭</button><button type="button" data-av="salir" title="Dejar la lista">✕</button>`;
   } else {
-    el.innerHTML = `<span class="punto" style="--c:${k.color}"></span><span>${esc(k.nombre)} · ${fmt(rep.clip.inicio, false)}–${fmt(rep.clip.fin, false)}</span>
+    el.innerHTML = `<span class="punto" style="--c:${k.color}"></span><span>${esc(rep.clip.nombre || k.nombre)} · ${fmt(rep.clip.inicio, false)}–${fmt(rep.clip.fin, false)}</span>
       ${clipAbierto ? '' : '<button type="button" data-av="salir" title="Ver el partido completo">✕</button>'}`;
   }
   el.hidden = false;
@@ -670,7 +675,7 @@ function marcar(k) {
       pendientes.set(k.id, t);
       toast(`● ${k.nombre}: inicio en ${fmt(t, false)}. Vuelve a pulsar para cerrar.`, k.color);
       pintarLinea();
-      if (pestana === 'panel') pintarLateral();
+      pintarPanel();
       return;
     }
     const ini = pendientes.get(k.id);
@@ -683,16 +688,16 @@ function marcar(k) {
 
 function crearClip(k, inicio, fin, marca) {
   if (fin - inicio < 1) fin = Math.min(v.duration, inicio + 1);
-  const c = { id: uid(), cat: k.id, inicio: r2(inicio), fin: r2(fin), marca: r2(marca), nota: '', anotaciones: [], creado: Date.now() };
+  const c = { id: uid(), cat: k.id, nombre: '', inicio: r2(inicio), fin: r2(fin), marca: r2(marca), nota: '', jugadores: [], anotaciones: [], creado: Date.now() };
   P.clips.push(c);
   guardar();
   toast(`✓ ${k.nombre} · ${fmt(marca, false)}`, k.color);
-  const b = lateral.querySelector(`.etiqueta[data-cat="${k.id}"]`);
+  pintarPanel();
+  const b = panelEl.querySelector(`.etiqueta[data-cat="${k.id}"]`);
   if (b) { b.classList.remove('destello'); void b.offsetWidth; b.classList.add('destello'); }
   pintarLinea();
   pintarContadores();
-  if (pestana === 'panel' && !editandoPanel) pintarRecientes();
-  else if (pestana === 'cortes' && !clipAbierto) pintarLateral();
+  if (pestana === 'cortes' && !clipAbierto) pintarLateral();
   colaMiniaturas();
 }
 
@@ -708,9 +713,10 @@ function borrarClips(ids) {
 }
 
 // ---------------------------------------------------------------------------
-// Panel lateral
+// Pintado general
 // ---------------------------------------------------------------------------
 function pintarTodo() {
+  pintarPanel();
   pintarLateral();
   pintarLinea();
   pintarAviso();
@@ -725,7 +731,7 @@ function pintarContadores() {
 $('.pestanas').addEventListener('click', (e) => {
   const b = e.target.closest('[data-pestana]');
   if (!b) return;
-  if (clipAbierto && b.dataset.pestana !== 'cortes') cerrarEditor(false);
+  if (clipAbierto) cerrarEditor(false);
   pestana = b.dataset.pestana;
   pintarLateral();
 });
@@ -735,53 +741,67 @@ function pintarLateral() {
   $$('.pestanas [data-pestana]').forEach((b) => b.classList.toggle('activa', b.dataset.pestana === pestana));
   const scroll = lateral.scrollTop;
   if (clipAbierto) lateral.innerHTML = htmlEditor(clipAbierto);
-  else if (pestana === 'panel') lateral.innerHTML = editandoPanel ? htmlEditarPanel() : htmlPanel();
   else if (pestana === 'cortes') lateral.innerHTML = htmlCortes();
   else lateral.innerHTML = htmlListas();
   lateral.scrollTop = scroll;
   if (clipAbierto) pintarRecorte();
 }
 
-const grupos = () => [...new Set(P.panel.map((k) => k.grupo || 'Otros'))];
+const grupos = () => [...new Set(P.panel.map((k) => k.grupo || 'Acciones'))];
 
-// --- Panel de etiquetado ---
-function htmlPanel() {
-  return `
-    <div class="ayuda-linea"><span>Pulsa un botón (o su tecla) en el momento de la acción y se guarda el corte.</span>
-      <button type="button" class="btn peq" data-acc="editar-panel">Editar panel</button></div>
-    ${grupos().map((g) => `
-      <h4 class="grupo">${esc(g)}</h4>
-      <div class="botonera">
-        ${P.panel.filter((k) => (k.grupo || 'Otros') === g).map((k) => {
-          const pend = pendientes.has(k.id);
-          return `<button type="button" class="etiqueta${pend ? ' grabando' : ''}" data-cat="${k.id}" style="--c:${k.color}">
-            ${k.tecla ? `<kbd>${esc(k.tecla.toUpperCase())}</kbd>` : ''}
-            <span class="et-nombre">${esc(k.nombre)}</span>
-            <small>${pend ? `● Grabando desde ${fmt(pendientes.get(k.id), false)} — pulsa para cerrar`
-              : k.modo === 'manual' ? 'Pulsa al empezar y al terminar' : `${k.antes} s antes · ${k.despues} s después`}</small>
-          </button>`;
-        }).join('')}
-      </div>`).join('')}
-    <div id="recientes">${htmlRecientes()}</div>`;
+// ---------------------------------------------------------------------------
+// Panel de etiquetado (debajo del vídeo)
+// ---------------------------------------------------------------------------
+const panelEl = $('#panel-etiquetas');
+
+function pintarPanel() {
+  if (!P) return;
+  const gs = grupos();
+  panelEl.innerHTML = `
+    <div class="pe-cab">
+      <span class="pe-titulo">Panel de análisis</span>
+      <span class="muted pe-ayuda">Pulsa un botón (o su tecla) en el momento de la acción para guardar el corte.</span>
+      <span class="espacio"></span>
+      <button type="button" class="btn peq" data-acc="deshacer-ultimo" title="Borra el último corte guardado" ${P.clips.length ? '' : 'disabled'}>Deshacer último</button>
+      <button type="button" class="btn peq" data-acc="editar-panel">Editar panel</button>
+    </div>
+    ${gs.map((g) => `
+      <div class="pe-grupo">
+        ${gs.length > 1 ? `<span class="pe-g">${esc(g)}</span>` : ''}
+        <div class="botonera">
+          ${P.panel.filter((k) => (k.grupo || 'Acciones') === g).map((k) => {
+            const pend = pendientes.has(k.id);
+            const n = P.clips.filter((c) => c.cat === k.id).length;
+            return `<button type="button" class="etiqueta${pend ? ' grabando' : ''}" data-cat="${k.id}" style="--c:${k.color}"
+              title="${k.modo === 'manual' ? 'Pulsa al empezar y al terminar la jugada' : `Guarda ${k.antes} s antes y ${k.despues} s después`}">
+              ${k.tecla ? `<kbd>${esc(k.tecla.toUpperCase())}</kbd>` : ''}
+              <span class="et-nombre">${esc(k.nombre).replace(/-/g, '\u2011')}</span>
+              <small>${pend ? `● Desde ${fmt(pendientes.get(k.id), false)} · pulsa para cerrar` : `${n} ${n === 1 ? 'corte' : 'cortes'}`}</small>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>`).join('')}`;
 }
 
-function htmlRecientes() {
-  const ult = [...P.clips].sort((a, b) => b.creado - a.creado).slice(0, 6);
-  if (!ult.length) return '';
-  return `<div class="recientes-cab"><h4 class="grupo">Últimos cortes</h4>
-      <button type="button" class="btn peq" data-acc="deshacer-ultimo" title="Borra el último corte guardado">Deshacer último</button></div>
-    <ul class="mini-lista">${ult.map((c) => itemCorte(c, { check: false })).join('')}</ul>`;
-}
-function pintarRecientes() {
-  const el = $('#recientes');
-  if (el) el.innerHTML = htmlRecientes();
-}
+panelEl.addEventListener('click', (e) => {
+  const et = e.target.closest('.etiqueta');
+  if (et) return marcar(cat(et.dataset.cat));
+  const acc = e.target.closest('[data-acc]')?.dataset.acc;
+  if (acc === 'editar-panel') abrirEditorPanel();
+  if (acc === 'deshacer-ultimo') {
+    const u = [...P.clips].sort((a, b) => b.creado - a.creado)[0];
+    if (u && confirm(`¿Borrar el último corte (${cat(u.cat).nombre} · ${fmt(u.marca ?? u.inicio, false)})?`)) {
+      borrarClips([u.id]);
+      toast('Corte borrado');
+    }
+  }
+});
 
-// --- Edición del panel ---
+// --- Edición del panel (en una ventana) ---
 function htmlEditarPanel() {
   return `
-    <div class="ayuda-linea"><span><b>Editar panel.</b> «Antes / después»: segundos que se guardan alrededor del momento en que pulsas. «Inicio y fin»: pulsas al empezar y al terminar la jugada.</span>
-      <button type="button" class="btn peq prim" data-acc="fin-editar-panel">Listo</button></div>
+    <h3>Editar panel</h3>
+    <p class="muted">«Antes / después»: segundos que se guardan alrededor del momento en que pulsas. «Inicio y fin»: pulsas al empezar y al terminar la jugada. Los cortes ya guardados no cambian.</p>
     <datalist id="dl-grupos">${grupos().map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
     <div class="filas-cat">
     ${P.panel.map((k, i) => {
@@ -793,13 +813,13 @@ function htmlEditarPanel() {
           <input data-k="tecla" value="${esc(k.tecla || '')}" maxlength="1" class="tecla${dup ? ' error' : ''}" title="${dup ? 'Tecla repetida' : 'Tecla rápida'}" aria-label="Tecla">
         </div>
         <div class="fc-2">
-          <input data-k="grupo" value="${esc(k.grupo)}" list="dl-grupos" aria-label="Grupo" placeholder="Grupo" class="grupo-in">
+          <input data-k="grupo" value="${esc(k.grupo)}" list="dl-grupos" aria-label="Grupo" placeholder="Grupo" class="grupo-in" title="Grupo (los botones se agrupan por este nombre)">
           <select data-k="modo" aria-label="Modo">
             <option value="rapido" ${k.modo !== 'manual' ? 'selected' : ''}>Antes / después</option>
             <option value="manual" ${k.modo === 'manual' ? 'selected' : ''}>Inicio y fin</option>
           </select>
-          ${k.modo === 'manual' ? '' : `<label class="seg">−<input type="number" data-k="antes" value="${k.antes}" min="0" max="120" step="0.5"></label>
-          <label class="seg">+<input type="number" data-k="despues" value="${k.despues}" min="0" max="120" step="0.5"></label>`}
+          ${k.modo === 'manual' ? '' : `<label class="seg" title="Segundos antes">−<input type="number" data-k="antes" value="${k.antes}" min="0" max="300" step="0.5"></label>
+          <label class="seg" title="Segundos después">+<input type="number" data-k="despues" value="${k.despues}" min="0" max="300" step="0.5"></label>`}
           <span class="espacio"></span>
           <button type="button" class="btn icono peq" data-acc="subir-cat" data-i="${i}" title="Subir" ${i ? '' : 'disabled'}>↑</button>
           <button type="button" class="btn icono peq" data-acc="bajar-cat" data-i="${i}" title="Bajar" ${i < P.panel.length - 1 ? '' : 'disabled'}>↓</button>
@@ -810,16 +830,168 @@ function htmlEditarPanel() {
     </div>
     <div class="fila">
       <button type="button" class="btn" data-acc="nueva-cat">＋ Añadir botón</button>
-      <span class="espacio"></span>
       <button type="button" class="btn peq" data-acc="panel-defecto">Restaurar panel por defecto</button>
+      <span class="espacio"></span>
+      <button type="button" class="btn prim" data-acc="cerrar">Listo</button>
     </div>`;
 }
 
-// --- Biblioteca de cortes ---
+function abrirEditorPanel() {
+  const caja = abrirModal('<div id="ed-panel"></div>');
+  caja.classList.add('ancha');
+  const w = caja.querySelector('#ed-panel');
+  const pintar = () => { const sc = caja.scrollTop; w.innerHTML = htmlEditarPanel(); caja.scrollTop = sc; };
+  pintar();
+  modal.onCerrar = () => { caja.classList.remove('ancha'); pintarPanel(); pintarLinea(); if (!clipAbierto) pintarLateral(); };
+
+  w.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-acc]');
+    if (!b) return;
+    const acc = b.dataset.acc;
+    if (acc === 'cerrar') return cerrarModal();
+    if (acc === 'nueva-cat') {
+      const usadas = new Set(P.panel.map((k) => (k.tecla || '').toLowerCase()));
+      const tecla = [...'1234567890qwertyuiopasdfghjklzxcvbn'].find((t) => !usadas.has(t) && !TECLAS_RESERVADAS.has(t)) || '';
+      P.panel.push({ id: uid(), nombre: 'Nueva acción', color: '#38bdf8', tecla, grupo: grupos().at(-1) || 'Acciones', antes: 8, despues: 4, modo: 'rapido' });
+    } else if (acc === 'borrar-cat') {
+      const id = b.closest('[data-id]').dataset.id;
+      const n = P.clips.filter((x) => x.cat === id).length;
+      if (n && !confirm(`Hay ${n} cortes de «${cat(id).nombre}». Si borras el botón se borran también esos cortes. ¿Continuar?`)) return;
+      const ids = P.clips.filter((x) => x.cat === id).map((x) => x.id);
+      P.panel = P.panel.filter((k) => k.id !== id);
+      if (ids.length) borrarClips(ids);
+    } else if (acc === 'subir-cat' || acc === 'bajar-cat') {
+      const i = +b.dataset.i, j = acc === 'subir-cat' ? i - 1 : i + 1;
+      [P.panel[i], P.panel[j]] = [P.panel[j], P.panel[i]];
+    } else if (acc === 'panel-defecto') {
+      if (!confirm('¿Sustituir los botones por los del panel por defecto? Los botones que ya tengan cortes se conservan.')) return;
+      const conCortes = P.panel.filter((k) => P.clips.some((x) => x.cat === k.id));
+      const nuevos = panelPorDefecto().filter((k) => !conCortes.some((o) => o.nombre.toLowerCase() === k.nombre.toLowerCase()));
+      const usadas = new Set(conCortes.map((k) => (k.tecla || '').toLowerCase()));
+      nuevos.forEach((k) => { if (usadas.has(k.tecla)) k.tecla = ''; });
+      P.panel = [...nuevos, ...conCortes];
+    } else return;
+    guardar();
+    pintar();
+  });
+
+  w.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!t.dataset.k) return;
+    const k = P.panel.find((x) => x.id === t.closest('[data-id]').dataset.id);
+    let val = t.value;
+    if (t.dataset.k === 'antes' || t.dataset.k === 'despues') val = Math.max(0, parseFloat(val) || 0);
+    if (t.dataset.k === 'tecla') {
+      val = val.toLowerCase();
+      if (TECLAS_RESERVADAS.has(val)) { toast('Esa tecla se usa para el reproductor'); val = ''; t.value = ''; }
+    }
+    if (t.dataset.k === 'grupo') val = val.trim() || 'Acciones';
+    k[t.dataset.k] = val;
+    guardar();
+  });
+  w.addEventListener('change', (e) => {
+    if (e.target.dataset.k === 'modo' || e.target.dataset.k === 'tecla') pintar();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Plantilla del equipo (común a todos los análisis)
+// ---------------------------------------------------------------------------
+const POSICIONES = ['', 'Portero', 'Cierre', 'Ala', 'Pívot', 'Universal'];
+const jugador = (id) => plantilla.find((j) => j.id === id) || { id, dorsal: '?', nombre: '(jugador borrado)', baja: true };
+const jugadoresActivos = () => plantilla.filter((j) => !j.baja);
+const ordenDorsal = (a, b) => (parseInt(a.dorsal) || 999) - (parseInt(b.dorsal) || 999) || a.nombre.localeCompare(b.nombre);
+const etiquetaJug = (j) => `${j.dorsal ? j.dorsal + ' · ' : ''}${j.nombre}`;
+
+function guardarPlantilla() {
+  almacen.guardarAjuste('plantilla', plantilla).catch((e) => toast('No se pudo guardar la plantilla: ' + e.message, '#ef4444'));
+}
+
+function htmlPlantilla() {
+  const js = jugadoresActivos();
+  return `
+    <h3>Plantilla del equipo</h3>
+    <p class="muted">Es la misma para todos los análisis. En cada corte podrás marcar qué jugadores participan.</p>
+    ${js.length ? `<div class="filas-jug">${js.map((j) => `
+      <div class="fila-jug" data-jug="${j.id}">
+        <input data-j="dorsal" value="${esc(j.dorsal)}" class="dorsal" aria-label="Dorsal" placeholder="Nº" maxlength="3">
+        <input data-j="nombre" value="${esc(j.nombre)}" aria-label="Nombre" placeholder="Nombre">
+        <select data-j="pos" aria-label="Posición">${POSICIONES.map((p) => `<option value="${p}" ${p === (j.pos || '') ? 'selected' : ''}>${p || 'Posición…'}</option>`).join('')}</select>
+        <button type="button" class="btn icono peq peligro" data-acc="borrar-jug" title="Quitar de la plantilla">✕</button>
+      </div>`).join('')}</div>` : '<div class="vacio">Todavía no hay jugadores.</div>'}
+    <div class="fila"><button type="button" class="btn" data-acc="nuevo-jug">＋ Añadir jugador</button></div>
+    <details class="pegar">
+      <summary>Pegar una lista de jugadores</summary>
+      <p class="muted">Un jugador por línea: dorsal y nombre (por ejemplo «10 Juan Pérez»). Puedes copiarla de Excel.</p>
+      <textarea rows="5" id="pegar-jug" placeholder="1 Carlos Ruiz&#10;4 Mario López&#10;10 Juan Pérez"></textarea>
+      <div class="fila"><button type="button" class="btn" data-acc="pegar-jug">Añadir a la plantilla</button></div>
+    </details>
+    <div class="fila der"><button type="button" class="btn prim" data-acc="cerrar">Listo</button></div>`;
+}
+
+function abrirPlantilla() {
+  plantilla.sort(ordenDorsal);
+  const caja = abrirModal('<div id="ed-plantilla"></div>');
+  const w = caja.querySelector('#ed-plantilla');
+  const pintar = (foco) => {
+    w.innerHTML = htmlPlantilla();
+    if (foco) w.querySelector(`[data-jug="${foco}"] [data-j=dorsal]`)?.focus();
+  };
+  pintar();
+  modal.onCerrar = () => { plantilla.sort(ordenDorsal); if (clipAbierto || pestana === 'cortes') pintarLateral(); };
+
+  w.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-acc]');
+    if (!b) return;
+    const acc = b.dataset.acc;
+    if (acc === 'cerrar') return cerrarModal();
+    if (acc === 'nuevo-jug') {
+      const j = { id: uid(), dorsal: '', nombre: '', pos: '' };
+      plantilla.push(j);
+      guardarPlantilla();
+      return pintar(j.id);
+    }
+    if (acc === 'borrar-jug') {
+      const j = jugador(b.closest('[data-jug]').dataset.jug);
+      if (j.nombre && !confirm(`¿Quitar a ${etiquetaJug(j)} de la plantilla? En los cortes donde ya está marcado se seguirá viendo.`)) return;
+      j.baja = true;
+    }
+    if (acc === 'pegar-jug') {
+      const lineas = w.querySelector('#pegar-jug').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      for (const l of lineas) {
+        const m = /^(\d{1,3})?[\s\t.,;-]*(.+)$/.exec(l);
+        if (!m) continue;
+        const nombre = m[2].replace(/\t+/g, ' ').trim();
+        const dorsal = m[1] || '';
+        const existe = jugadoresActivos().find((j) => j.nombre.toLowerCase() === nombre.toLowerCase());
+        if (existe) { if (dorsal) existe.dorsal = dorsal; continue; }
+        plantilla.push({ id: uid(), dorsal, nombre, pos: '' });
+      }
+      plantilla.sort(ordenDorsal);
+      toast(`${lineas.length} jugadores procesados`);
+    }
+    guardarPlantilla();
+    pintar();
+  });
+  w.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!t.dataset.j) return;
+    jugador(t.closest('[data-jug]').dataset.jug)[t.dataset.j] = t.value.trim();
+    guardarPlantilla();
+  });
+}
+
+$('#btn-plantilla').addEventListener('click', abrirPlantilla);
+
+// ---------------------------------------------------------------------------
+// Biblioteca de cortes
+// ---------------------------------------------------------------------------
 function clipsFiltrados() {
   const txt = filtros.texto.trim().toLowerCase();
   return P.clips
-    .filter((c) => (!filtros.cat || c.cat === filtros.cat) && (!txt || c.nota.toLowerCase().includes(txt) || cat(c.cat).nombre.toLowerCase().includes(txt)))
+    .filter((c) => (!filtros.cat || c.cat === filtros.cat)
+      && (!filtros.jug || c.jugadores.includes(filtros.jug))
+      && (!txt || c.nota.toLowerCase().includes(txt) || c.nombre.toLowerCase().includes(txt) || cat(c.cat).nombre.toLowerCase().includes(txt)))
     .sort((a, b) => a.inicio - b.inicio);
 }
 
@@ -832,21 +1004,24 @@ function ordenVisible() {
 function itemCorte(c, { check = true, extra = '' } = {}) {
   const k = cat(c.cat);
   const nd = c.anotaciones.length;
+  const js = c.jugadores.map(jugador).sort(ordenDorsal);
   return `<li class="corte${rep.clip === c ? ' sonando' : ''}" data-clip="${c.id}" style="--c:${k.color}">
     ${check ? `<input type="checkbox" class="sel" data-sel="${c.id}" ${seleccion.has(c.id) ? 'checked' : ''} aria-label="Seleccionar">` : ''}
     <span class="mini" data-mini="${c.id}" ${c.miniatura ? `style="background-image:url(${c.miniatura})"` : ''}><em>${(c.fin - c.inicio).toFixed(0)} s</em></span>
     <span class="corte-info">
-      <b>${esc(k.nombre)}</b>
-      <small>${fmt(c.marca ?? c.inicio, false)}${nd ? ` · ✎ ${nd}` : ''}</small>
+      <b>${esc(c.nombre || k.nombre)}</b>
+      <small>${c.nombre ? `${esc(k.nombre)} · ` : ''}${fmt(c.marca ?? c.inicio, false)}${nd ? ` · ✎ ${nd}` : ''}</small>
+      ${js.length ? `<small class="jug-c" title="${esc(js.map(etiquetaJug).join(', '))}">👤 ${esc(js.map((j) => j.dorsal || j.nombre.split(' ')[0]).join(', '))}</small>` : ''}
       ${c.nota ? `<small class="nota-c">${esc(c.nota)}</small>` : ''}
     </span>${extra}
   </li>`;
 }
 
 function htmlCortes() {
-  if (!P.clips.length) return `<div class="vacio">Aún no hay cortes. Ve a la pestaña <b>Panel</b> y pulsa los botones mientras ves el partido.</div>`;
+  if (!P.clips.length) return `<div class="vacio">Aún no hay cortes. Pulsa los botones del <b>panel de análisis</b>, debajo del vídeo, mientras ves el partido.</div>`;
   const cs = clipsFiltrados();
   const opcionesListas = P.listas.map((l) => `<option value="${l.id}">${esc(l.nombre)}</option>`).join('');
+  const conJug = [...new Set(P.clips.flatMap((c) => c.jugadores))].map(jugador).sort(ordenDorsal);
   let cuerpo = '';
   if (filtros.orden === 'tiempo') {
     cuerpo = `<ul class="cortes">${cs.map((c) => itemCorte(c)).join('')}</ul>`;
@@ -869,7 +1044,9 @@ function htmlCortes() {
       <select data-f="orden" aria-label="Orden">
         <option value="cat" ${filtros.orden === 'cat' ? 'selected' : ''}>Por categoría</option>
         <option value="tiempo" ${filtros.orden === 'tiempo' ? 'selected' : ''}>Por minuto</option></select>
-      <input type="search" data-f="texto" value="${esc(filtros.texto)}" placeholder="Buscar en notas…" aria-label="Buscar">
+      ${conJug.length ? `<select data-f="jug" aria-label="Jugador" class="ancho"><option value="">Todos los jugadores</option>
+        ${conJug.map((j) => `<option value="${j.id}" ${filtros.jug === j.id ? 'selected' : ''}>${esc(etiquetaJug(j))}</option>`).join('')}</select>` : ''}
+      <input type="search" data-f="texto" value="${esc(filtros.texto)}" placeholder="Buscar por nombre o notas…" aria-label="Buscar">
     </div>
     <div class="barra-sel">
       <label class="chk"><input type="checkbox" data-acc="sel-todo" ${cs.length && cs.every((c) => seleccion.has(c.id)) ? 'checked' : ''}> ${seleccion.size ? `<b>${seleccion.size}</b> seleccionados` : 'Seleccionar'}</label>
@@ -882,11 +1059,32 @@ function htmlCortes() {
     ${cs.length ? cuerpo : '<div class="vacio">No hay cortes con ese filtro.</div>'}`;
 }
 
-// --- Editor de un corte ---
+// ---------------------------------------------------------------------------
+// Editor de un corte
+// ---------------------------------------------------------------------------
+function htmlJugadoresCorte(c) {
+  const sel = c.jugadores.map(jugador).sort(ordenDorsal);
+  const disponibles = [...jugadoresActivos(), ...sel.filter((j) => j.baja)].sort(ordenDorsal);
+  return `
+    <details class="jugadores" ${jugAbierto ? 'open' : ''}>
+      <summary><span>Jugadores implicados</span> <span class="cuenta">${sel.length || ''}</span>
+        <span class="muted resumen-jug">${sel.length ? esc(sel.map((j) => j.dorsal || j.nombre).join(', ')) : 'Pulsa para elegir'}</span></summary>
+      ${disponibles.length ? `<div class="rejilla-jug">${disponibles.map((j) => `
+        <button type="button" class="jug${c.jugadores.includes(j.id) ? ' on' : ''}" data-toggle-jug="${j.id}" aria-pressed="${c.jugadores.includes(j.id)}">
+          <b>${esc(j.dorsal || '–')}</b><span>${esc(j.nombre || 'Sin nombre')}</span></button>`).join('')}</div>`
+        : '<p class="muted">Aún no has creado la plantilla del equipo.</p>'}
+      <div class="fila">
+        <button type="button" class="btn peq" data-acc="editar-plantilla">${disponibles.length ? 'Editar plantilla' : '＋ Crear plantilla'}</button>
+        ${sel.length ? '<button type="button" class="btn peq" data-acc="limpiar-jug">Quitar todos</button>' : ''}
+      </div>
+    </details>`;
+}
+
 function htmlEditor(c) {
   const lista = ordenVisible();
   const pos = lista.indexOf(c);
   const enListas = P.listas.filter((l) => l.clips.includes(c.id));
+  const k = cat(c.cat);
   return `
     <div class="ed-cab">
       <button type="button" class="btn peq" data-acc="cerrar-editor">← Cortes</button>
@@ -895,20 +1093,27 @@ function htmlEditor(c) {
       <span class="muted">${pos + 1} / ${lista.length}</span>
       <button type="button" class="btn icono peq" data-acc="ed-sig" title="Corte siguiente" ${pos >= 0 && pos < lista.length - 1 ? '' : 'disabled'}>›</button>
     </div>
+    <label class="campo"><span>Nombre del corte</span>
+      <input data-ed="nombre" value="${esc(c.nombre)}" placeholder="${esc(k.nombre)} · ${fmt(c.marca ?? c.inicio, false)}" maxlength="120"></label>
     <label class="campo"><span>Categoría</span>
-      <select data-ed="cat">${P.panel.map((k) => `<option value="${k.id}" ${k.id === c.cat ? 'selected' : ''}>${esc(k.nombre)}</option>`).join('')}</select></label>
+      <select data-ed="cat">${P.panel.map((o) => `<option value="${o.id}" ${o.id === c.cat ? 'selected' : ''}>${esc(o.nombre)}</option>`).join('')}</select></label>
+
+    ${htmlJugadoresCorte(c)}
 
     <div class="bloque">
-      <div class="recorte" id="recorte" title="Arrastra los extremos para recortar">
+      <div class="recorte" id="recorte" title="Arrastra los extremos para recortar o alargar. Si arrastras más allá del borde, la barra se amplía.">
         <div class="rc-sel" id="rc-sel"><span class="rc-asa" data-asa="inicio"></span><span class="rc-asa" data-asa="fin"></span></div>
         <div class="rc-cabezal" id="rc-cabezal"></div>
       </div>
+      <div class="rc-escala"><span id="rc-a"></span><span id="rc-b"></span></div>
       <div class="tiempos">
         ${['inicio', 'fin'].map((x) => `<div class="tiempo-ed">
           <span class="te-et">${x === 'inicio' ? 'Inicio' : 'Fin'}</span>
-          <button type="button" class="btn icono peq" data-ajuste="${x}" data-d="-0.5" title="−0,5 s">−</button>
+          <button type="button" class="btn peq" data-ajuste="${x}" data-d="-5" title="5 s antes">−5</button>
+          <button type="button" class="btn icono peq" data-ajuste="${x}" data-d="-0.5" title="0,5 s antes">−</button>
           <input data-ed="${x}" value="${fmt(c[x])}" aria-label="${x}">
-          <button type="button" class="btn icono peq" data-ajuste="${x}" data-d="0.5" title="+0,5 s">+</button>
+          <button type="button" class="btn icono peq" data-ajuste="${x}" data-d="0.5" title="0,5 s después">+</button>
+          <button type="button" class="btn peq" data-ajuste="${x}" data-d="5" title="5 s después">+5</button>
           <button type="button" class="btn peq" data-fijar="${x}" title="Usar el momento actual del vídeo">Aquí</button>
         </div>`).join('')}
         <div class="duracion">Duración <b id="ed-dur">${(c.fin - c.inicio).toFixed(1)} s</b></div>
@@ -917,19 +1122,31 @@ function htmlEditor(c) {
         <button type="button" class="btn prim" data-acc="rep-clip">▶ Reproducir corte</button>
         <label class="chk"><input type="checkbox" data-ed="bucle" ${rep.bucle ? 'checked' : ''}> En bucle</label>
       </div>
+      <div class="fila ver-fuera">
+        <button type="button" class="btn peq" data-acc="ver-antes" title="Reproduce desde 10 s antes del inicio">◀ Ver lo anterior</button>
+        <button type="button" class="btn peq" data-acc="ver-despues" title="Sigue reproduciendo después del final">Ver lo siguiente ▶</button>
+        <span class="muted">y pulsa «Aquí» para ampliar</span>
+      </div>
     </div>
 
-    <label class="campo"><span>Notas</span><textarea data-ed="nota" rows="3" placeholder="Qué pasa, qué corregir, jugadores implicados…">${esc(c.nota)}</textarea></label>
+    <label class="campo"><span>Notas</span><textarea data-ed="nota" rows="3" placeholder="Qué pasa, qué corregir…">${esc(c.nota)}</textarea></label>
 
-    <h4 class="grupo">Dibujos y pausas</h4>
+    <h4 class="grupo">Dibujos</h4>
     ${c.anotaciones.length ? `<ul class="anotaciones">${c.anotaciones.map((a) => `
       <li data-anot="${a.id}">
-        <button type="button" class="link" data-acc="ir-anot">${fmt(a.t)}</button>
-        <span>${a.formas.length} ${a.formas.length === 1 ? 'dibujo' : 'dibujos'} · ${a.pausa ? `pausa ${a.pausa} s` : 'sin pausa'}${a.visible ? ` · +${a.visible} s` : ''}</span>
-        <span class="espacio"></span>
-        <button type="button" class="btn peq" data-acc="editar-anot">Editar</button>
-        <button type="button" class="btn icono peq peligro" data-acc="borrar-anot" title="Borrar">✕</button>
-      </li>`).join('')}</ul>` : '<p class="muted">Pon el vídeo en el fotograma que quieras explicar y pulsa «Dibujar». Al reproducir, el vídeo se detendrá ahí mostrando los dibujos.</p>'}
+        <div class="an-fila">
+          <button type="button" class="link" data-acc="ir-anot" title="Ir a este fotograma">${fmt(a.t)}</button>
+          <span>${a.formas.length} ${a.formas.length === 1 ? 'dibujo' : 'dibujos'}</span>
+          <span class="espacio"></span>
+          <button type="button" class="btn peq" data-acc="editar-anot">Editar</button>
+          <button type="button" class="btn icono peq peligro" data-acc="borrar-anot" title="Borrar">✕</button>
+        </div>
+        <div class="an-fila an-tiempos">
+          <label title="Segundos que la imagen se queda congelada mostrando el dibujo">Imagen congelada <input type="number" data-anot-k="pausa" value="${a.pausa}" min="0" max="120" step="0.5"> s</label>
+          <label title="Segundos que el dibujo sigue en pantalla después, con el vídeo en marcha">Después, en movimiento <input type="number" data-anot-k="visible" value="${a.visible}" min="0" max="120" step="0.5"> s</label>
+          <span class="muted an-total">En pantalla ${+(a.pausa + a.visible).toFixed(1)} s</span>
+        </div>
+      </li>`).join('')}</ul>` : '<p class="muted">Pon el vídeo en el fotograma que quieras explicar y pulsa «Dibujar». Al reproducir, la imagen se detendrá ahí mostrando los dibujos.</p>'}
     <button type="button" class="btn" data-acc="dibujar">✎ Dibujar en el fotograma actual</button>
 
     <h4 class="grupo">Listas de reproducción</h4>
@@ -946,20 +1163,25 @@ function htmlEditor(c) {
 }
 
 let recorteRango = null;
+function rangoInicial(c) {
+  const d = isFinite(v.duration) ? v.duration : c.fin + 60;
+  const margen = Math.max(15, c.fin - c.inicio);
+  return { id: c.id, a: Math.max(0, c.inicio - margen), b: Math.min(d, c.fin + margen) };
+}
+
 function pintarRecorte() {
   const c = clipAbierto;
-  const el = $('#recorte');
-  if (!el || !c) return;
-  const d = isFinite(v.duration) ? v.duration : c.fin + 15;
-  if (!recorteRango || recorteRango.id !== c.id || c.inicio < recorteRango.a || c.fin > recorteRango.b) {
-    const margen = Math.max(8, (c.fin - c.inicio) * 0.6);
-    recorteRango = { id: c.id, a: Math.max(0, c.inicio - margen), b: Math.min(d, c.fin + margen) };
-  }
+  if (!$('#recorte') || !c) return;
+  if (!recorteRango || recorteRango.id !== c.id) recorteRango = rangoInicial(c);
+  recorteRango.a = Math.min(recorteRango.a, c.inicio);
+  recorteRango.b = Math.max(recorteRango.b, c.fin);
   const { a, b } = recorteRango;
-  const pct = (t) => ((t - a) / (b - a)) * 100;
+  const pct = (t) => ((t - a) / (b - a || 1)) * 100;
   $('#rc-sel').style.left = pct(c.inicio) + '%';
   $('#rc-sel').style.width = pct(c.fin) - pct(c.inicio) + '%';
   $('#rc-sel').style.setProperty('--c', cat(c.cat).color);
+  $('#rc-a').textContent = fmt(a, false);
+  $('#rc-b').textContent = fmt(b, false);
   $('[data-ed=inicio]').value = fmt(c.inicio);
   $('[data-ed=fin]').value = fmt(c.fin);
   $('#ed-dur').textContent = (c.fin - c.inicio).toFixed(1) + ' s';
@@ -980,28 +1202,33 @@ function ajustarClip(c, campo, valor) {
   pintarAviso();
 }
 
-// Arrastre de los extremos del recorte
+// Arrastre de los extremos del recorte: se puede arrastrar más allá de la barra para alargar el corte.
 let asa = null;
+let escalaAsa = null;
 lateral.addEventListener('pointerdown', (e) => {
   const h = e.target.closest('[data-asa]');
   if (!h || !clipAbierto) return;
   e.preventDefault();
   asa = h.dataset.asa;
+  // La escala (segundos por píxel) se fija al empezar a arrastrar: fuera de la barra, el corte crece a ese ritmo.
+  const bx = $('#recorte').getBoundingClientRect();
+  escalaAsa = { a: recorteRango.a, b: recorteRango.b, left: bx.left, w: bx.width };
   h.setPointerCapture(e.pointerId);
   v.pause();
   congelado = null;
 });
 lateral.addEventListener('pointermove', (e) => {
   if (!asa) return;
-  const b = $('#recorte').getBoundingClientRect();
-  const t = recorteRango.a + Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * (recorteRango.b - recorteRango.a);
+  const { a, b, left, w } = escalaAsa;
+  const t = a + ((e.clientX - left) / w) * (b - a);
   ajustarClip(clipAbierto, asa, t);
   irA(clipAbierto[asa], true);
 });
 lateral.addEventListener('pointerup', () => {
   if (!asa) return;
   asa = null;
-  recorteRango = null;
+  // Reajusta la barra para que el corte quede centrado con margen a ambos lados.
+  recorteRango = rangoInicial(clipAbierto);
   pintarRecorte();
 });
 
@@ -1022,7 +1249,9 @@ function cerrarEditor(repintar = true) {
   else { pintarAviso(); pintarLinea(); }
 }
 
-// --- Listas de reproducción ---
+// ---------------------------------------------------------------------------
+// Listas de reproducción
+// ---------------------------------------------------------------------------
 function htmlListas() {
   const sonando = rep.modo === 'lista' ? rep.lista : null;
   return `
@@ -1074,14 +1303,23 @@ function anadirALista(l, ids) {
 // Eventos del panel lateral
 // ---------------------------------------------------------------------------
 lateral.addEventListener('click', async (e) => {
-  const et = e.target.closest('.etiqueta');
-  if (et) return marcar(cat(et.dataset.cat));
+  const tj = e.target.closest('[data-toggle-jug]');
+  if (tj && clipAbierto) {
+    const id = tj.dataset.toggleJug;
+    const js = clipAbierto.jugadores;
+    js.includes(id) ? js.splice(js.indexOf(id), 1) : js.push(id);
+    guardar();
+    const sc = lateral.scrollTop;
+    lateral.querySelector('details.jugadores').outerHTML = htmlJugadoresCorte(clipAbierto);
+    lateral.scrollTop = sc;
+    return;
+  }
 
   const b = e.target.closest('[data-acc],[data-ajuste],[data-fijar]');
   const acc = b?.dataset.acc;
 
   // Clic en un corte (no en sus botones ni casillas) → abrir editor
-  if (!b && !e.target.closest('input,select,textarea,label')) {
+  if (!b && !e.target.closest('input,select,textarea,label,summary,details')) {
     const li = e.target.closest('[data-clip]');
     if (li) {
       const c = P.clips.find((x) => x.id === li.dataset.clip);
@@ -1098,6 +1336,8 @@ lateral.addEventListener('click', async (e) => {
   if (b.dataset.ajuste) {
     const x = b.dataset.ajuste;
     ajustarClip(clipAbierto, x, clipAbierto[x] + +b.dataset.d);
+    v.pause();
+    congelado = null;
     return irA(clipAbierto[x], true);
   }
   if (b.dataset.fijar) return ajustarClip(clipAbierto, b.dataset.fijar, v.currentTime);
@@ -1108,46 +1348,6 @@ lateral.addEventListener('click', async (e) => {
   const c = clipAbierto;
 
   switch (acc) {
-    // Panel
-    case 'editar-panel': editandoPanel = true; break;
-    case 'fin-editar-panel': editandoPanel = false; break;
-    case 'deshacer-ultimo': {
-      const u = [...P.clips].sort((a, b2) => b2.creado - a.creado)[0];
-      if (u) { borrarClips([u.id]); toast('Corte borrado'); }
-      return;
-    }
-    case 'nueva-cat': {
-      const usadas = new Set(P.panel.map((k) => (k.tecla || '').toLowerCase()));
-      const tecla = [...'1234567890qwertyuiopasdfghjklzxcvbn'].find((t) => !usadas.has(t) && !TECLAS_RESERVADAS.has(t)) || '';
-      P.panel.push({ id: uid(), nombre: 'Nueva acción', color: '#38bdf8', tecla, grupo: grupos().at(-1) || 'Otros', antes: 6, despues: 4, modo: 'rapido' });
-      guardar();
-      break;
-    }
-    case 'borrar-cat': {
-      const id = b.closest('[data-id]').dataset.id;
-      const n = P.clips.filter((x) => x.cat === id).length;
-      if (n && !confirm(`Hay ${n} cortes de «${cat(id).nombre}». Si borras el botón se borran también esos cortes. ¿Continuar?`)) return;
-      P.panel = P.panel.filter((k) => k.id !== id);
-      if (n) return borrarClips(P.clips.filter((x) => x.cat === id).map((x) => x.id));
-      guardar();
-      break;
-    }
-    case 'subir-cat':
-    case 'bajar-cat': {
-      const i = +b.dataset.i, j = acc === 'subir-cat' ? i - 1 : i + 1;
-      [P.panel[i], P.panel[j]] = [P.panel[j], P.panel[i]];
-      guardar();
-      break;
-    }
-    case 'panel-defecto': {
-      if (!confirm('¿Sustituir el panel por el de por defecto? Los botones que tengan cortes se conservan.')) return;
-      const conCortes = P.panel.filter((k) => P.clips.some((x) => x.cat === k.id));
-      const nuevos = panelPorDefecto().filter((k) => !conCortes.some((o) => o.nombre === k.nombre));
-      P.panel = [...conCortes, ...nuevos];
-      guardar();
-      break;
-    }
-
     // Cortes
     case 'rep-cat': {
       const cs = clipsFiltrados().filter((x) => x.cat === b.dataset.cat);
@@ -1169,6 +1369,16 @@ lateral.addEventListener('click', async (e) => {
       return;
     }
     case 'rep-clip': return reproducirClip(c);
+    case 'ver-antes':
+      congelado = null;
+      irA(Math.max(0, c.inicio - 10));
+      return v.play().catch(() => {});
+    case 'ver-despues':
+      congelado = null;
+      irA(c.fin + 0.05);
+      return v.play().catch(() => {});
+    case 'editar-plantilla': return abrirPlantilla();
+    case 'limpiar-jug': c.jugadores = []; guardar(); break;
     case 'dibujar': return empezarDibujo(c, null);
     case 'ir-anot': {
       const a = c.anotaciones.find((x) => x.id === anotId);
@@ -1187,12 +1397,14 @@ lateral.addEventListener('click', async (e) => {
       guardar();
       break;
     }
-    case 'exp-clip': return exportar([c], `${P.nombre} - ${cat(c.cat).nombre} ${fmt(c.marca ?? c.inicio, false).replace(':', 'm')}s`);
+    case 'exp-clip': return exportar([c], `${P.nombre} - ${c.nombre || cat(c.cat).nombre} ${fmt(c.marca ?? c.inicio, false).replace(':', 'm')}s`);
     case 'duplicar-clip': {
       const copia = { ...structuredClone(c), id: uid(), creado: Date.now(), anotaciones: c.anotaciones.map((a) => ({ ...structuredClone(a), id: uid() })) };
+      if (copia.nombre) copia.nombre += ' (copia)';
       P.clips.push(copia);
       guardar();
       toast('Corte duplicado');
+      pintarPanel();
       return abrirEditor(copia, false);
     }
     case 'borrar-clip':
@@ -1226,6 +1438,11 @@ lateral.addEventListener('click', async (e) => {
   pintarLateral();
 });
 
+// El desplegable de jugadores recuerda si estaba abierto.
+lateral.addEventListener('toggle', (e) => {
+  if (e.target.matches?.('details.jugadores')) jugAbierto = e.target.open;
+}, true);
+
 lateral.addEventListener('change', async (e) => {
   const t = e.target;
   // Selección de cortes
@@ -1250,7 +1467,7 @@ lateral.addEventListener('change', async (e) => {
     } else if (t.value) anadirALista(P.listas.find((l) => l.id === t.value), ids);
     return pintarLateral();
   }
-  if (t.dataset.f) {
+  if (t.dataset.f && t.dataset.f !== 'texto') {
     filtros[t.dataset.f] = t.value;
     return pintarLateral();
   }
@@ -1260,6 +1477,7 @@ lateral.addEventListener('change', async (e) => {
     guardar();
     pintarLinea();
     pintarAviso();
+    pintarPanel();
     return pintarRecorte();
   }
   if (t.dataset.ed === 'bucle') { rep.bucle = t.checked; return; }
@@ -1268,8 +1486,6 @@ lateral.addEventListener('change', async (e) => {
     if (isNaN(s)) { toast('Escribe el tiempo como 12:34.5'); return pintarRecorte(); }
     return ajustarClip(clipAbierto, t.dataset.ed, s);
   }
-  // Panel en edición: cambios que requieren repintar
-  if (t.dataset.k === 'modo' || t.dataset.k === 'tecla') pintarLateral();
 });
 
 lateral.addEventListener('input', (e) => {
@@ -1284,23 +1500,17 @@ lateral.addEventListener('input', (e) => {
     return;
   }
   if (t.dataset.ed === 'nota') { clipAbierto.nota = t.value; guardar(); return; }
+  if (t.dataset.ed === 'nombre') { clipAbierto.nombre = t.value; guardar(); pintarAviso(); return; }
+  if (t.dataset.anotK) {
+    const a = clipAbierto.anotaciones.find((x) => x.id === t.closest('[data-anot]').dataset.anot);
+    a[t.dataset.anotK] = Math.max(0, parseFloat(t.value.replace(',', '.')) || 0);
+    guardar();
+    t.closest('[data-anot]').querySelector('.an-total').textContent = `En pantalla ${+(a.pausa + a.visible).toFixed(1)} s`;
+    return;
+  }
   if (t.dataset.campo === 'lista-nombre') {
     P.listas.find((l) => l.id === t.closest('[data-lista]').dataset.lista).nombre = t.value;
     guardar();
-    return;
-  }
-  if (t.dataset.k) {
-    const k = P.panel.find((x) => x.id === t.closest('[data-id]').dataset.id);
-    let val = t.value;
-    if (t.dataset.k === 'antes' || t.dataset.k === 'despues') val = Math.max(0, parseFloat(val) || 0);
-    if (t.dataset.k === 'tecla') {
-      val = val.toLowerCase();
-      if (TECLAS_RESERVADAS.has(val)) { toast('Esa tecla se usa para el reproductor'); val = ''; t.value = ''; }
-    }
-    if (t.dataset.k === 'grupo') val = val || 'Otros';
-    k[t.dataset.k] = val;
-    guardar();
-    if (t.dataset.k === 'color' || t.dataset.k === 'nombre') pintarLinea();
   }
 });
 
@@ -1445,7 +1655,7 @@ function exportar(clips, nombre) {
         src: fuente.url,
         cors: !fuente.local,
         clips,
-        categoria: (c) => cat(c.cat),
+        categoria: (c) => ({ ...cat(c.cat), nombre: c.nombre || cat(c.cat).nombre }),
         rotulos: caja.querySelector('#exp-rot').checked,
         senal: ctrl.signal,
         alProgreso: (f, txt) => {
@@ -1472,9 +1682,10 @@ $('#btn-ayuda').addEventListener('click', () => {
   abrirModal(`
     <h3>Cómo se usa</h3>
     <ol class="pasos">
-      <li><b>Panel:</b> reproduce el partido y pulsa el botón de la acción (o su tecla). Se guarda un corte con los segundos de antes y después configurados. Los botones «inicio y fin» se pulsan dos veces.</li>
-      <li><b>Cortes:</b> aparecen ordenados por categoría o por minuto. Haz clic en uno para recortarlo, cambiar su categoría, añadir notas y dibujar.</li>
-      <li><b>Dibujos:</b> en el editor de un corte, para el vídeo donde quieras y pulsa «Dibujar». Flechas, círculos bajo los jugadores, foco (sombrea el resto), zonas, texto… Al reproducir, el vídeo se congela ahí los segundos indicados.</li>
+      <li><b>Panel de análisis</b> (debajo del vídeo): reproduce el partido y pulsa el botón de la acción (o su tecla). Se guarda un corte con los segundos de antes y después configurados. Con «Editar panel» cambias botones, teclas y segundos.</li>
+      <li><b>Cortes:</b> aparecen ordenados por categoría o por minuto. Haz clic en uno para ponerle nombre, recortarlo o alargarlo, cambiar su categoría, añadir notas, marcar los jugadores implicados y dibujar.</li>
+      <li><b>Plantilla:</b> con el botón «Plantilla» de arriba das de alta a los jugadores del equipo una sola vez; sirve para todos los análisis.</li>
+      <li><b>Dibujos:</b> en el editor de un corte, para el vídeo donde quieras y pulsa «Dibujar». Flechas, círculos bajo los jugadores, foco (sombrea el resto), zonas, texto… Al reproducir, la imagen se congela ahí los segundos indicados y el dibujo puede seguir unos segundos más con el vídeo en marcha.</li>
       <li><b>Listas:</b> selecciona cortes y añádelos a una lista. Reprodúcela entera o expórtala como un único vídeo con los dibujos.</li>
     </ol>
     <h4>Atajos de teclado</h4>
@@ -1522,7 +1733,7 @@ document.addEventListener('keydown', (e) => {
     case ',': fotograma(-1); return;
     case '.': fotograma(1); return;
     case 'Escape':
-      if (pendientes.size) { pendientes.clear(); pintarLinea(); if (pestana === 'panel') pintarLateral(); toast('Jugadas abiertas anuladas'); }
+      if (pendientes.size) { pendientes.clear(); pintarLinea(); pintarPanel(); toast('Jugadas abiertas anuladas'); }
       return;
   }
   const k = e.key.toLowerCase();
@@ -1543,6 +1754,7 @@ window.addEventListener('beforeunload', () => { if (P) guardar(true); });
 // Arranque
 // ---------------------------------------------------------------------------
 requestAnimationFrame(bucle);
+almacen.leerAjuste('plantilla').then((p) => { if (Array.isArray(p)) plantilla = p; }).catch(() => {});
 pintarInicio().catch((e) => {
   $('#lista-proyectos').innerHTML = `<div class="vacio">No se puede guardar en este navegador (${esc(e.message)}). Prueba fuera del modo incógnito.</div>`;
 });

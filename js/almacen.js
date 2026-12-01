@@ -6,11 +6,12 @@ let dbp = null;
 function abrir() {
   if (!dbp) {
     dbp = new Promise((ok, ko) => {
-      const r = indexedDB.open(NOMBRE, 1);
+      const r = indexedDB.open(NOMBRE, 2);
       r.onupgradeneeded = () => {
         const db = r.result;
         if (!db.objectStoreNames.contains('proyectos')) db.createObjectStore('proyectos', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('videos')) db.createObjectStore('videos');
+        if (!db.objectStoreNames.contains('ajustes')) db.createObjectStore('ajustes');
       };
       r.onsuccess = () => ok(r.result);
       r.onerror = () => ko(r.error);
@@ -41,4 +42,6 @@ export const almacen = {
   leerVideo: (id) => op('videos', 'readonly', (s) => s.get(id)),
   guardarVideo: (id, handle) => op('videos', 'readwrite', (s) => s.put(handle, id)),
   borrarVideo: (id) => op('videos', 'readwrite', (s) => s.delete(id)),
+  leerAjuste: (k) => op('ajustes', 'readonly', (s) => s.get(k)),
+  guardarAjuste: (k, valor) => op('ajustes', 'readwrite', (s) => s.put(valor, k)),
 };

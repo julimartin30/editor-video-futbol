@@ -8,11 +8,12 @@ Funciona entera en el navegador. No hay servidor ni cuentas, y **el vídeo no se
 
 ## Qué hace
 
-| Pestaña | Para qué sirve |
+| Zona | Para qué sirve |
 |---|---|
-| **Panel** | Botones de etiquetado agrupados (Ataque, Defensa, Transiciones, Otros). Cada botón guarda un corte con *X* segundos antes y *Y* después del momento en que lo pulsas. Los botones en modo «inicio y fin» se pulsan al empezar y al acabar la jugada. Cada botón tiene su tecla rápida. El panel es editable: nombres, colores, teclas, grupos y segundos. |
-| **Cortes** | Todos los cortes con miniatura, agrupados por categoría o en orden cronológico, con filtro y búsqueda en las notas. Al abrir uno puedes recortarlo (arrastrando los extremos, con ±0,5 s o con «Aquí»), cambiarle la categoría, escribir notas y dibujar. |
-| **Listas** | Listas de reproducción con los cortes que elijas, en el orden que quieras (arrastrar o ↑ ↓). Se reproducen seguidas o se exportan como un único vídeo. |
+| **Panel de análisis** (debajo del vídeo) | Botones de etiquetado: Ataque 3-1, Ataque 4-0, Defensa Posicional, ABP, Defensa de ABP, 5x4, 4x5 y Situaciones Especiales (teclas 1 a 8). Cada botón guarda un corte con *X* segundos antes y *Y* después del momento en que lo pulsas. Con «Editar panel» cambias nombres, colores, teclas, grupos y segundos, o pones un botón en modo «inicio y fin» (se pulsa al empezar y al acabar la jugada). |
+| **Cortes** (lateral) | Todos los cortes con miniatura, agrupados por categoría o en orden cronológico, con filtro por categoría y por jugador y búsqueda por nombre o notas. Al abrir uno puedes ponerle **nombre**, cambiarle la categoría, marcar los **jugadores implicados**, escribir notas, dibujar y **recortarlo o alargarlo** sin límite: arrastrando los extremos (también más allá de la barra), con −5 / −0,5 / +0,5 / +5 s, o con «Ver lo anterior / lo siguiente» y «Aquí». |
+| **Listas** (lateral) | Listas de reproducción con los cortes que elijas, en el orden que quieras (arrastrar o ↑ ↓). Se reproducen seguidas o se exportan como un único vídeo. |
+| **Plantilla** (botón de arriba) | Jugadores del equipo con dorsal, nombre y posición. Se da de alta una vez y sirve para todos los análisis. Se puede pegar una lista desde Excel. |
 
 ### Dibujos sobre la imagen
 
@@ -25,12 +26,15 @@ En el editor de un corte, para el vídeo en el fotograma que quieras explicar y 
 - **Rectángulo**, **lápiz libre** y **texto**.
 - Cada dibujo tiene su color y su grosor. Se puede seleccionar, mover, borrar y deshacer.
 
-Cada grupo de dibujos lleva una **pausa**: al reproducir, el vídeo se congela ahí esos segundos con los dibujos y luego sigue. Con «Sigue visible» los dibujos se mantienen unos segundos con el vídeo en marcha.
+Cada grupo de dibujos tiene su duración, que se ajusta al dibujar o después, en la lista de dibujos del corte:
+
+- **Imagen congelada**: segundos que el vídeo se queda parado mostrando el dibujo.
+- **Después, en movimiento**: segundos que el dibujo sigue en pantalla cuando el vídeo vuelve a avanzar.
 
 ### Exportar
 
 - **Vídeo**: un corte, una selección o una lista entera, con los dibujos, las pausas y (opcionalmente) un rótulo con la categoría y el minuto. Se graba en tiempo real, así que tarda lo mismo que dura. Chrome y Edge generan MP4; Firefox genera WebM.
-- **Análisis (.json)**: copia de seguridad de todo el trabajo (panel, cortes, dibujos, listas). Sirve también para pasárselo a otra persona, que tendrá que abrir el mismo archivo de vídeo.
+- **Análisis (.json)**: copia de seguridad de todo el trabajo (panel, cortes, dibujos, listas y los jugadores de la plantilla). Sirve también para pasárselo a otra persona, que tendrá que abrir el mismo archivo de vídeo.
 
 ## Atajos de teclado
 
@@ -40,7 +44,7 @@ Cada grupo de dibujos lleva una **pausa**: al reproducir, el vídeo se congela a
 | ← → | 2 s atrás / adelante (con Mayús, 10 s) |
 | , . | Fotograma anterior / siguiente |
 | M | Silenciar |
-| Teclas del panel (1, 2, Q, W, A…) | Guardar la acción |
+| Teclas del panel (1 a 8) | Guardar la acción |
 | Esc | Anular jugadas «inicio y fin» abiertas |
 
 Al dibujar: V mover, P lápiz, A flecha, L línea, C círculo, F foco, R rectángulo, Z zona, T texto, Supr borrar, Ctrl+Z deshacer.

@@ -33,6 +33,7 @@
     <button class="btn icono" id="btn-volver" type="button" title="Volver a la lista de análisis" aria-label="Volver">←</button>
     <input id="nombre-proyecto" class="nombre-proyecto" aria-label="Nombre del análisis" maxlength="120">
     <div class="espacio"></div>
+    <button class="btn" id="btn-plantilla" type="button">Plantilla</button>
     <button class="btn" id="btn-cambiar-video" type="button">Cambiar vídeo</button>
     <button class="btn" id="btn-exportar-json" type="button">Exportar análisis</button>
     <button class="btn icono" id="btn-ayuda" type="button" title="Ayuda y atajos de teclado" aria-label="Ayuda">?</button>
@@ -77,8 +78,8 @@
           <button type="button" id="bd-vaciar">Vaciar</button>
         </div>
         <div class="bd-grupo tiempos-dibujo">
-          <label title="Segundos que el vídeo se queda congelado mostrando el dibujo">Pausa <input type="number" id="bd-pausa" min="0" max="120" step="0.5"> s</label>
-          <label title="Segundos que el dibujo sigue visible después de la pausa, con el vídeo en marcha">Sigue visible <input type="number" id="bd-visible" min="0" max="120" step="0.5"> s</label>
+          <label title="Segundos que el vídeo se queda congelado mostrando el dibujo">Imagen congelada <input type="number" id="bd-pausa" min="0" max="120" step="0.5"> s</label>
+          <label title="Segundos que el dibujo sigue en pantalla después, con el vídeo en marcha">Después, en movimiento <input type="number" id="bd-visible" min="0" max="120" step="0.5"> s</label>
         </div>
         <div class="bd-grupo der">
           <button type="button" id="bd-cancelar">Cancelar</button>
@@ -107,12 +108,12 @@
         <div class="lt-pista" id="lt-pista"></div>
         <div class="lt-cabezal" id="lt-cabezal"></div>
       </div>
+      <div class="panel-etiquetas" id="panel-etiquetas"></div>
     </div>
 
     <aside class="lateral">
       <nav class="pestanas" role="tablist">
-        <button type="button" role="tab" data-pestana="panel" class="activa">Panel</button>
-        <button type="button" role="tab" data-pestana="cortes">Cortes <span class="cuenta" id="n-cortes"></span></button>
+        <button type="button" role="tab" data-pestana="cortes" class="activa">Cortes <span class="cuenta" id="n-cortes"></span></button>
         <button type="button" role="tab" data-pestana="listas">Listas <span class="cuenta" id="n-listas"></span></button>
       </nav>
       <div class="lateral-cuerpo" id="lateral"></div>
