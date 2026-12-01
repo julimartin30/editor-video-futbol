@@ -137,7 +137,7 @@ export function dibujarFormas(ctx, formas, r, sel = null) {
       }
       case 'texto': {
         const tam = Math.max(10, (f.tam || 30) * s);
-        ctx.font = `800 ${tam}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+        ctx.font = `700 ${tam}px "Barlow Condensed", system-ui, sans-serif`;
         ctx.textBaseline = 'top';
         const lineas = String(f.texto).split('\n');
         const ancho = Math.max(...lineas.map((l) => ctx.measureText(l).width));

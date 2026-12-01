@@ -76,6 +76,7 @@ GitHub Pages solo está disponible en repositorios privados con un plan de pago 
 ## Dónde se guarda todo
 
 - Los análisis se guardan en el almacenamiento del navegador (IndexedDB) del equipo donde trabajas. Si borras los datos del navegador o usas el modo incógnito, se pierden. Haz copias con «Exportar análisis».
+- Las tipografías (Barlow y Big Shoulders) se cargan de Google Fonts. Sin conexión, la aplicación funciona igual con las del sistema.
 - Los vídeos nunca se copian ni se suben. La aplicación solo guarda su nombre y tamaño para comprobar que abres el archivo correcto.
 
 ## Estructura

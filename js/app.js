@@ -187,8 +187,8 @@ async function pintarInicio() {
         return `<article class="proyecto" data-id="${p.id}">
           <span class="pr-mini" ${mini ? `style="background-image:url(${mini})"` : ''}></span>
           <div class="pr-info"><b>${esc(p.nombre)}</b>
-          <small>${esc(p.video?.nombre || 'Sin vídeo')}${p.video?.duracion ? ' · ' + fmt(p.video.duracion, false) : ''}</small>
-          <small>${p.clips.length} cortes · ${p.listas.length} listas · ${new Date(p.modificado).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}</small></div>
+          <small class="pr-meta"><span>${esc(p.video?.nombre || 'Sin vídeo')}</span>${p.video?.duracion ? `<span>${fmt(p.video.duracion, false)}</span>` : ''}</small>
+          <small class="pr-meta"><span>${p.clips.length} ${p.clips.length === 1 ? 'corte' : 'cortes'}</span><span>${p.listas.length} ${p.listas.length === 1 ? 'lista' : 'listas'}</span><span>Editado el ${new Date(p.modificado).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}</span></small></div>
           <div class="pr-acc"><button class="btn prim" data-acc="abrir">Abrir</button>
           <button class="btn" data-acc="duplicar">Duplicar</button>
           <button class="btn peligro" data-acc="borrar">Borrar</button></div>
@@ -572,6 +572,8 @@ function pintarLinea() {
 // ---------------------------------------------------------------------------
 // Bucle principal: pausas automáticas de los dibujos, fin de corte y pintado
 // ---------------------------------------------------------------------------
+const cActual = $('#c-actual');
+const cTotal = $('#c-total');
 function bucle() {
   requestAnimationFrame(bucle);
   if (!P || !fuente) return;
@@ -594,7 +596,10 @@ function bucle() {
   if (!v.seeking) ultimoT = t;
   const d = v.duration;
   if (isFinite(d) && d) $('#lt-cabezal').style.left = (t / d) * 100 + '%';
-  $('#c-tiempo').textContent = `${fmt(t)} / ${fmt(d, false)}`;
+  const actual = fmt(t);
+  if (cActual.textContent !== actual) cActual.textContent = actual;
+  const total = fmt(d, false);
+  if (cTotal.textContent !== total) cTotal.textContent = total;
   if (clipAbierto && recorteRango) {
     const cab = $('#rc-cabezal');
     const f = (t - recorteRango.a) / (recorteRango.b - recorteRango.a);
@@ -812,7 +817,8 @@ function pintarPanel() {
             const n = P.clips.filter((c) => c.cat === k.id).length;
             return `<button type="button" class="etiqueta${pend ? ' grabando' : ''}" data-cat="${k.id}" style="--c:${k.color}"
               title="${k.modo === 'manual' ? 'Pulsa al empezar y al terminar la jugada' : `Guarda ${k.antes} s antes y ${k.despues} s después`}">
-              <span class="et-nombre${k.nombre.split(' ').some((w) => w.length > 11) ? ' largo' : ''}">${k.tecla ? `<kbd>${esc(k.tecla.toUpperCase())}</kbd>` : ''}${esc(k.nombre).replace(/-/g, '\u2011')}</span>
+              <span class="dorsal-k" aria-label="Tecla ${esc((k.tecla || '').toUpperCase())}">${esc((k.tecla || '').toUpperCase())}</span>
+              <span class="et-nombre${k.nombre.split(' ').some((w) => w.length > 11) ? ' largo' : ''}">${esc(k.nombre).replace(/-/g, '\u2011')}</span>
               <small>${pend ? `● Desde ${fmt(pendientes.get(k.id), false)} · pulsa para cerrar` : `${n} ${n === 1 ? 'corte' : 'cortes'}`}</small>
             </button>`;
           }).join('')}
@@ -1048,7 +1054,7 @@ function itemCorte(c, { check = true, extra = '' } = {}) {
     <span class="mini" data-mini="${c.id}" ${c.miniatura ? `style="background-image:url(${c.miniatura})"` : ''}><em>${(c.fin - c.inicio).toFixed(0)} s</em></span>
     <span class="corte-info">
       <b>${esc(c.nombre || k.nombre)}</b>
-      <small>${c.nombre ? `${esc(k.nombre)} · ` : ''}${fmt(c.marca ?? c.inicio, false)}${nd ? ` · ✎ ${nd}` : ''}</small>
+      <small class="corte-meta"><span class="min">${fmt(c.marca ?? c.inicio, false)}</span>${c.nombre ? `<span>${esc(k.nombre)}</span>` : ''}${nd ? `<span>✎ ${nd}</span>` : ''}</small>
       ${js.length ? `<small class="jug-c" title="${esc(js.map(etiquetaJug).join(', '))}">👤 ${esc(js.map((j) => j.dorsal || j.nombre.split(' ')[0]).join(', '))}</small>` : ''}
       ${c.nota ? `<small class="nota-c">${esc(c.nota)}</small>` : ''}
     </span>${extra}

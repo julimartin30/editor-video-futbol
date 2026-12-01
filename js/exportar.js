@@ -168,7 +168,7 @@ export async function exportarVideo({ src, cors, clips, categoria, rotulos = tru
 function dibujarRotulo(ctx, { texto, color }, W, H) {
   const tam = Math.round(H / 26);
   ctx.save();
-  ctx.font = `800 ${tam}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  ctx.font = `700 ${tam}px "Barlow Condensed", system-ui, sans-serif`;
   ctx.textBaseline = 'middle';
   const w = ctx.measureText(texto).width;
   const x = Math.round(H / 30), y = H - Math.round(H / 30) - tam * 1.7;
