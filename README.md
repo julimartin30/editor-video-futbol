@@ -2,6 +2,8 @@
 
 Aplicación web para analizar partidos: mientras ves el vídeo pulsas botones para guardar cortes de cada acción. Después los revisas ordenados por categoría, ajustas su duración, dibujas encima (flechas, círculos, sombras, zonas, texto) y montas listas de reproducción que puedes ver seguidas o exportar como un vídeo.
 
+**Abrir la aplicación: https://julimartin30.github.io/editor-video-futbol/**
+
 Funciona entera en el navegador. No hay servidor ni cuentas, y **el vídeo no se sube a ningún sitio**.
 
 ## Qué hace
