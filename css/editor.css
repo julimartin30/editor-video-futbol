@@ -106,11 +106,30 @@ input[type=checkbox] { accent-color: var(--acento); width: 16px; height: 16px; m
 
 /* ---------- Estudio ---------- */
 .estudio { height: 100vh; display: flex; flex-direction: column; }
-.trabajo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 390px; }
+.trabajo {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: minmax(0, 1fr) 8px min(var(--ancho-lateral, 390px), calc(100vw - 368px));
+}
+.trabajo.lateral-oculto .lateral { visibility: hidden; border: 0; }
+
+/* Divisores arrastrables */
+.divisor-v, .divisor-h { position: relative; flex: none; background: transparent; touch-action: none; outline: none; z-index: 2; }
+.divisor-v { cursor: col-resize; margin: 0 -1px; }
+.divisor-h { height: 10px; margin: -5px 0 -3px; cursor: row-resize; }
+.divisor-v span, .divisor-h span { position: absolute; border-radius: 3px; background: var(--linea); transition: background .12s; }
+.divisor-v span { top: 50%; left: 2px; width: 4px; height: 48px; margin-top: -24px; }
+.divisor-h span { left: 50%; top: 3px; height: 4px; width: 48px; margin-left: -24px; }
+.divisor-v:hover span, .divisor-h:hover span, .divisor-v:focus-visible span, .divisor-h:focus-visible span,
+.red-v .divisor-v span, .red-h .divisor-h span { background: var(--acento); }
+.divisor-v:hover, .red-v .divisor-v { background: color-mix(in srgb, var(--acento) 12%, transparent); }
+.redimensionando { user-select: none; }
+.redimensionando .lienzo, .redimensionando .lateral-cuerpo { pointer-events: none; }
+.red-v, .red-v * { cursor: col-resize !important; }
+.red-h, .red-h * { cursor: row-resize !important; }
 .escena { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 10px; gap: 8px; background: var(--fondo); }
 .escena:fullscreen { padding: 8px; background: #000; }
 .lienzo {
-  position: relative; flex: 1; min-height: 220px; background: #000; border-radius: var(--radio); overflow: hidden;
+  position: relative; flex: 1; min-height: 140px; background: #000; border-radius: var(--radio); overflow: hidden;
 }
 .lienzo.soltar { outline: 3px dashed var(--acento); outline-offset: -6px; }
 .lienzo video, .lienzo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -209,15 +228,15 @@ input[type=checkbox] { accent-color: var(--acento); width: 16px; height: 16px; m
 h4.grupo { margin: 16px 0 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--tinta-3); }
 
 /* Panel de análisis (debajo del vídeo) */
-.panel-etiquetas { flex: none; padding: 8px 10px 10px; border-radius: var(--radio); background: var(--panel); border: 1px solid var(--linea); }
+.panel-etiquetas { flex: none; height: var(--alto-panel, auto); overflow: auto; padding: 8px 10px 10px; border-radius: var(--radio); background: var(--panel); border: 1px solid var(--linea); }
 .modo-dibujo .panel-etiquetas { opacity: .35; pointer-events: none; }
 .pe-cab { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
 .pe-titulo { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--tinta-2); }
 .pe-ayuda { font-size: 12.5px; }
-.pe-grupo { display: flex; align-items: center; gap: 8px; }
-.pe-grupo + .pe-grupo { margin-top: 6px; }
-.pe-g { flex: none; width: 90px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--tinta-3); }
-.pe-grupo .botonera { flex: 1; }
+.pe-grupos { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.pe-grupo { flex: var(--n, 1) 1 calc(var(--n, 1) * 118px); min-width: 0; }
+.pe-grupo .botonera { grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); }
+.pe-g { display: block; margin: 0 0 4px 2px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--tinta-2); }
 .botonera { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
 .etiqueta {
   position: relative; display: grid; align-content: center; gap: 1px; min-height: 52px; padding: 6px 10px 6px 12px;
@@ -229,9 +248,10 @@ h4.grupo { margin: 16px 0 8px; font-size: 11.5px; text-transform: uppercase; let
 }
 .etiqueta:hover { background: color-mix(in srgb, var(--c) 22%, var(--panel-2)); }
 .etiqueta:active { transform: scale(.97); }
-.et-nombre { font-weight: 700; font-size: 13.5px; padding-right: 26px; }
+.et-nombre { font-weight: 700; font-size: 13.5px; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+.et-nombre.largo { font-size: 12.5px; }
 .etiqueta small { color: var(--tinta-2); font-size: 11.5px; }
-.etiqueta kbd { position: absolute; top: 6px; right: 6px; }
+.etiqueta kbd { float: right; margin: -1px -4px 2px 6px; }
 .etiqueta.grabando { animation: grabando 1s infinite; }
 .etiqueta.grabando small { color: var(--tinta); font-weight: 700; }
 @keyframes grabando { 50% { background: color-mix(in srgb, var(--c) 40%, var(--panel-2)); } }
@@ -373,6 +393,9 @@ details.jugadores[open] summary::before { transform: rotate(90deg); }
 @media (max-width: 960px) {
   .estudio { height: auto; min-height: 100vh; }
   .trabajo { grid-template-columns: 1fr; }
+  .trabajo.lateral-oculto .lateral { visibility: visible; border-top: 1px solid var(--linea); }
+  .divisor-v, .divisor-h { display: none; }
+  .panel-etiquetas { height: auto; }
   .escena { padding: 6px; }
   .lienzo { flex: none; aspect-ratio: 16 / 9; min-height: 0; }
   .lateral { border-left: 0; border-top: 1px solid var(--linea); }
@@ -383,8 +406,7 @@ details.jugadores[open] summary::before { transform: rotate(90deg); }
   .estudio .cab { flex-wrap: wrap; }
   .botonera { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
   .pe-ayuda { display: none; }
-  .pe-grupo { display: block; }
-  .pe-g { display: block; width: auto; margin-bottom: 4px; }
+  .pe-grupo { flex-basis: 100%; }
 }
 @media (max-width: 600px) {
   .cab { padding: 6px 10px; }

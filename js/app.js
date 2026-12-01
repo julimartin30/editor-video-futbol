@@ -1,21 +1,23 @@
 import { almacen } from './almacen.js';
 import { dibujarFormas, EditorDibujo, rectContenido } from './dibujo.js';
 import { exportarVideo, puedeExportar, formasVisibles, duracionTotal } from './exportar.js';
+import { iniciarDivisores } from './divisores.js';
 import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo } from './util.js';
 
 // ---------------------------------------------------------------------------
 // Panel por defecto: [nombre, color, tecla, grupo, segundos antes, segundos después, modo]
 // ---------------------------------------------------------------------------
 const PANEL_DEFECTO = [
-  ['Ataque 3-1', '#3b82f6', '1', 'Acciones', 10, 4],
-  ['Ataque 4-0', '#06b6d4', '2', 'Acciones', 10, 4],
-  ['Defensa Posicional', '#ef4444', '3', 'Acciones', 10, 4],
-  ['ABP', '#a855f7', '4', 'Acciones', 4, 8],
-  ['Defensa de ABP', '#d946ef', '5', 'Acciones', 4, 8],
-  ['5x4', '#22c55e', '6', 'Acciones', 10, 5],
-  ['4x5', '#f97316', '7', 'Acciones', 10, 5],
-  ['Situaciones Especiales', '#f2cc00', '8', 'Acciones', 8, 6],
+  ['Ataque 3-1', '#3b82f6', '1', 'Ataque', 10, 4],
+  ['Ataque 4-0', '#06b6d4', '2', 'Ataque', 10, 4],
+  ['ABP', '#a855f7', '3', 'Ataque', 4, 8],
+  ['Defensa Posicional', '#ef4444', '4', 'Defensa', 10, 4],
+  ['Defensa de ABP', '#d946ef', '5', 'Defensa', 4, 8],
+  ['5x4', '#22c55e', '6', 'Situaciones especiales', 10, 5],
+  ['4x5', '#f97316', '7', 'Situaciones especiales', 10, 5],
+  ['Incorporaciones de portero', '#f2cc00', '8', 'Situaciones especiales', 8, 6],
 ];
+const VERSION_PANEL = 2;
 
 const panelPorDefecto = () =>
   PANEL_DEFECTO.map(([nombre, color, tecla, grupo, antes, despues, modo]) => ({
@@ -134,10 +136,44 @@ function normalizar(p) {
   // Análisis vacíos creados con el panel antiguo: pasan al panel nuevo.
   if (!p.clips?.length && p.panel.length === 16 && p.panel[0]?.nombre === 'Gol a favor') p.panel = panelPorDefecto();
   p.clips ||= [];
+  migrarPanel(p);
   p.listas ||= [];
   for (const c of p.clips) { c.anotaciones ||= []; c.nota ||= ''; c.nombre ||= ''; c.jugadores ||= []; }
   for (const k of p.panel) { k.modo ||= 'rapido'; k.grupo ||= 'Acciones'; }
   return p;
+}
+
+// Panel de la versión 1 (8 botones en un solo grupo «Acciones») → grupos Ataque / Defensa / Situaciones especiales.
+function migrarPanel(p) {
+  if ((p.panelVersion || 1) >= VERSION_PANEL) return;
+  p.panelVersion = VERSION_PANEL;
+  const v1 = ['Ataque 3-1', 'Ataque 4-0', 'Defensa Posicional', 'ABP', 'Defensa de ABP', '5x4', '4x5', 'Situaciones Especiales'];
+  const deV1 = (k) => k.grupo === 'Acciones' && v1.includes(k.nombre);
+  if (!p.panel.some(deV1)) return;
+  const nuevo = Object.fromEntries(PANEL_DEFECTO.map(([n, , , g]) => [n, g]));
+  const teclasV1 = p.panel.filter(deV1).every((k) => k.tecla === String(v1.indexOf(k.nombre) + 1));
+  for (const k of p.panel) if (deV1(k) && nuevo[k.nombre]) k.grupo = nuevo[k.nombre];
+  const se = p.panel.find((k) => deV1(k) && k.nombre === 'Situaciones Especiales');
+  if (se) {
+    // Sin cortes se convierte en el botón nuevo; con cortes se conserva y se añade el nuevo.
+    if (!p.clips.some((c) => c.cat === se.id)) se.nombre = 'Incorporaciones de portero';
+    se.grupo = 'Situaciones especiales';
+  }
+  if (!p.panel.some((k) => k.nombre === 'Incorporaciones de portero')) {
+    p.panel.push({ id: uid(), nombre: 'Incorporaciones de portero', color: '#facc15', tecla: '', grupo: 'Situaciones especiales', antes: 8, despues: 6, modo: 'rapido' });
+  }
+  const orden = ['Ataque', 'Defensa', 'Situaciones especiales'];
+  const pos = (k) => { const i = orden.indexOf(k.grupo); return i < 0 ? orden.length : i; };
+  p.panel = p.panel.map((k, i) => [k, i]).sort((a, b) => pos(a[0]) - pos(b[0]) || a[1] - b[1]).map(([k]) => k);
+  if (teclasV1) {
+    const usadas = new Set(p.panel.filter((k) => !v1.includes(k.nombre) && k.nombre !== 'Incorporaciones de portero').map((k) => k.tecla));
+    let n = 1;
+    for (const k of p.panel) {
+      if (!v1.includes(k.nombre) && k.nombre !== 'Incorporaciones de portero') continue;
+      while (usadas.has(String(n)) && n < 10) n++;
+      k.tecla = n < 10 ? String(n++) : '';
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -184,7 +220,7 @@ $('#btn-nuevo').addEventListener('click', async () => {
   const hoy = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
   const nombre = await pedirTexto('Nuevo análisis', `Partido ${hoy}`, { aceptar: 'Crear', ayuda: 'Por ejemplo: «J7 · Local – Visitante».' });
   if (nombre === null) return;
-  const p = normalizar({ id: uid(), nombre: nombre.trim() || 'Análisis', creado: Date.now(), modificado: Date.now(), video: null });
+  const p = normalizar({ id: uid(), nombre: nombre.trim() || 'Análisis', creado: Date.now(), modificado: Date.now(), video: null, panelVersion: VERSION_PANEL });
   await almacen.guardar(p);
   abrirProyecto(p.id);
 });
@@ -235,6 +271,7 @@ async function abrirProyecto(id) {
   salirModo(false);
   descargarVideo();
   pintarTodo();
+  divisores.reajustar();
   await prepararVideo();
 }
 
@@ -765,8 +802,9 @@ function pintarPanel() {
       <button type="button" class="btn peq" data-acc="deshacer-ultimo" title="Borra el último corte guardado" ${P.clips.length ? '' : 'disabled'}>Deshacer último</button>
       <button type="button" class="btn peq" data-acc="editar-panel">Editar panel</button>
     </div>
+    <div class="pe-grupos">
     ${gs.map((g) => `
-      <div class="pe-grupo">
+      <div class="pe-grupo" style="--n:${P.panel.filter((k) => (k.grupo || 'Acciones') === g).length}">
         ${gs.length > 1 ? `<span class="pe-g">${esc(g)}</span>` : ''}
         <div class="botonera">
           ${P.panel.filter((k) => (k.grupo || 'Acciones') === g).map((k) => {
@@ -774,13 +812,13 @@ function pintarPanel() {
             const n = P.clips.filter((c) => c.cat === k.id).length;
             return `<button type="button" class="etiqueta${pend ? ' grabando' : ''}" data-cat="${k.id}" style="--c:${k.color}"
               title="${k.modo === 'manual' ? 'Pulsa al empezar y al terminar la jugada' : `Guarda ${k.antes} s antes y ${k.despues} s después`}">
-              ${k.tecla ? `<kbd>${esc(k.tecla.toUpperCase())}</kbd>` : ''}
-              <span class="et-nombre">${esc(k.nombre).replace(/-/g, '\u2011')}</span>
+              <span class="et-nombre${k.nombre.split(' ').some((w) => w.length > 11) ? ' largo' : ''}">${k.tecla ? `<kbd>${esc(k.tecla.toUpperCase())}</kbd>` : ''}${esc(k.nombre).replace(/-/g, '\u2011')}</span>
               <small>${pend ? `● Desde ${fmt(pendientes.get(k.id), false)} · pulsa para cerrar` : `${n} ${n === 1 ? 'corte' : 'cortes'}`}</small>
             </button>`;
           }).join('')}
         </div>
-      </div>`).join('')}`;
+      </div>`).join('')}
+    </div>`;
 }
 
 panelEl.addEventListener('click', (e) => {
@@ -1684,6 +1722,7 @@ $('#btn-ayuda').addEventListener('click', () => {
     <ol class="pasos">
       <li><b>Panel de análisis</b> (debajo del vídeo): reproduce el partido y pulsa el botón de la acción (o su tecla). Se guarda un corte con los segundos de antes y después configurados. Con «Editar panel» cambias botones, teclas y segundos.</li>
       <li><b>Cortes:</b> aparecen ordenados por categoría o por minuto. Haz clic en uno para ponerle nombre, recortarlo o alargarlo, cambiar su categoría, añadir notas, marcar los jugadores implicados y dibujar.</li>
+      <li><b>Tamaño:</b> arrastra las barras entre el vídeo y el menú, o entre el vídeo y el panel, para agrandar lo que necesites. Doble clic en la barra vertical oculta o muestra el menú.</li>
       <li><b>Plantilla:</b> con el botón «Plantilla» de arriba das de alta a los jugadores del equipo una sola vez; sirve para todos los análisis.</li>
       <li><b>Dibujos:</b> en el editor de un corte, para el vídeo donde quieras y pulsa «Dibujar». Flechas, círculos bajo los jugadores, foco (sombrea el resto), zonas, texto… Al reproducir, la imagen se congela ahí los segundos indicados y el dibujo puede seguir unos segundos más con el vídeo en marcha.</li>
       <li><b>Listas:</b> selecciona cortes y añádelos a una lista. Reprodúcela entera o expórtala como un único vídeo con los dibujos.</li>
@@ -1753,6 +1792,7 @@ window.addEventListener('beforeunload', () => { if (P) guardar(true); });
 // ---------------------------------------------------------------------------
 // Arranque
 // ---------------------------------------------------------------------------
+const divisores = iniciarDivisores({ trabajo: $('#trabajo'), escena: $('#escena'), divV: $('#div-v'), divH: $('#div-h'), panel: $('#panel-etiquetas') });
 requestAnimationFrame(bucle);
 almacen.leerAjuste('plantilla').then((p) => { if (Array.isArray(p)) plantilla = p; }).catch(() => {});
 pintarInicio().catch((e) => {

@@ -10,10 +10,16 @@ Funciona entera en el navegador. No hay servidor ni cuentas, y **el vídeo no se
 
 | Zona | Para qué sirve |
 |---|---|
-| **Panel de análisis** (debajo del vídeo) | Botones de etiquetado: Ataque 3-1, Ataque 4-0, Defensa Posicional, ABP, Defensa de ABP, 5x4, 4x5 y Situaciones Especiales (teclas 1 a 8). Cada botón guarda un corte con *X* segundos antes y *Y* después del momento en que lo pulsas. Con «Editar panel» cambias nombres, colores, teclas, grupos y segundos, o pones un botón en modo «inicio y fin» (se pulsa al empezar y al acabar la jugada). |
+| **Panel de análisis** (debajo del vídeo) | Botones de etiquetado en tres grupos: **Ataque** (Ataque 3-1, Ataque 4-0, ABP), **Defensa** (Defensa Posicional, Defensa de ABP) y **Situaciones especiales** (5x4, 4x5, Incorporaciones de portero), con las teclas 1 a 8. Cada botón guarda un corte con *X* segundos antes y *Y* después del momento en que lo pulsas. Con «Editar panel» cambias nombres, colores, teclas, grupos y segundos, o pones un botón en modo «inicio y fin» (se pulsa al empezar y al acabar la jugada). |
 | **Cortes** (lateral) | Todos los cortes con miniatura, agrupados por categoría o en orden cronológico, con filtro por categoría y por jugador y búsqueda por nombre o notas. Al abrir uno puedes ponerle **nombre**, cambiarle la categoría, marcar los **jugadores implicados**, escribir notas, dibujar y **recortarlo o alargarlo** sin límite: arrastrando los extremos (también más allá de la barra), con −5 / −0,5 / +0,5 / +5 s, o con «Ver lo anterior / lo siguiente» y «Aquí». |
 | **Listas** (lateral) | Listas de reproducción con los cortes que elijas, en el orden que quieras (arrastrar o ↑ ↓). Se reproducen seguidas o se exportan como un único vídeo. |
 | **Plantilla** (botón de arriba) | Jugadores del equipo con dorsal, nombre y posición. Se da de alta una vez y sirve para todos los análisis. Se puede pegar una lista desde Excel. |
+
+### Tamaño de las zonas
+
+- Arrastra la **barra vertical** entre el vídeo y el menú lateral para ensanchar o estrechar el menú. Con doble clic el menú se oculta y el vídeo ocupa todo el ancho; otro doble clic lo vuelve a mostrar.
+- Arrastra la **barra horizontal** entre la línea de tiempo y el panel de análisis para agrandar el vídeo o el panel. Con doble clic el panel vuelve a su tamaño automático.
+- Los tamaños se recuerdan en el navegador. En el móvil las zonas se apilan y no se pueden redimensionar.
 
 ### Dibujos sobre la imagen
 
