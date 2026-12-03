@@ -1,8 +1,8 @@
-import { almacen } from './almacen.js';
-import { dibujarFormas, EditorDibujo, rectContenido } from './dibujo.js';
-import { exportarVideo, puedeExportar, formasVisibles, duracionTotal } from './exportar.js';
-import { iniciarDivisores } from './divisores.js';
-import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo } from './util.js';
+import { almacen } from './almacen.js?v=2026-12-03.1';
+import { dibujarFormas, EditorDibujo, rectContenido } from './dibujo.js?v=2026-12-03.1';
+import { exportarVideo, puedeExportar, formasVisibles, duracionTotal } from './exportar.js?v=2026-12-03.1';
+import { iniciarDivisores } from './divisores.js?v=2026-12-03.1';
+import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo } from './util.js?v=2026-12-03.1';
 
 // ---------------------------------------------------------------------------
 // Panel por defecto: [nombre, color, tecla, grupo, segundos antes, segundos después, modo]
@@ -20,6 +20,7 @@ const PANEL_DEFECTO = [
   ['Incorporaciones de portero', COLOR_GRUPO['Situaciones especiales'], '8', 'Situaciones especiales', 8, 6],
 ];
 const VERSION_PANEL = 3;
+const VERSION_APP = '2026-12-03.1'; // cambiar también los ?v= de index.html y de los import al publicar
 
 const panelPorDefecto = () =>
   PANEL_DEFECTO.map(([nombre, color, tecla, grupo, antes, despues, modo]) => ({
@@ -1768,7 +1769,7 @@ function exportar(clips, nombre) {
 // ---------------------------------------------------------------------------
 $('#btn-ayuda').addEventListener('click', () => {
   abrirModal(`
-    <h3>Cómo se usa</h3>
+    <h3>Cómo se usa <small class="version">v${VERSION_APP}</small></h3>
     <ol class="pasos">
       <li><b>Panel de análisis</b> (debajo del vídeo): reproduce el partido y pulsa el botón de la acción (o su tecla). Se guarda un corte con los segundos de antes y después configurados. Con «Editar panel» cambias botones, teclas y segundos.</li>
       <li><b>Cortes:</b> aparecen ordenados por categoría o por minuto. Haz clic en uno para ponerle nombre, recortarlo o alargarlo, cambiar su categoría, añadir notas, marcar los jugadores implicados y dibujar.</li>
