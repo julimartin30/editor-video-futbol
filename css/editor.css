@@ -135,9 +135,7 @@ input[type=checkbox] { accent-color: var(--pintura); width: 16px; height: 16px; 
 .pr-mini { flex: none; width: 128px; aspect-ratio: 16/9; border-radius: var(--radio); background: var(--pista-clara) center/cover; }
 .pr-info { flex: 1; display: grid; gap: 3px; min-width: 0; }
 .pr-info b { font: 700 21px/1.1 var(--estrecha); }
-.pr-info small { color: var(--pintura-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
 .pr-acc { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.nota { color: var(--pintura-2); max-width: 70ch; }
 .vacio { padding: 28px 16px; text-align: center; color: var(--pintura-2); border: 1.5px dashed var(--raya); border-radius: var(--radio); }
 
 /* ---------- Estudio ---------- */
@@ -261,8 +259,6 @@ input[type=checkbox] { accent-color: var(--pintura); width: 16px; height: 16px; 
 .cuenta:empty { display: none; }
 .lateral-cuerpo { flex: 1; overflow: auto; padding: 12px 12px 40px; }
 
-.ayuda-linea { display: flex; align-items: flex-start; gap: 10px; color: var(--pintura-2); font-size: 13.5px; margin-bottom: 6px; }
-.ayuda-linea > .btn { flex: none; margin-left: auto; }
 h4.grupo { margin: 20px 0 8px; font: 700 18px var(--estrecha); color: var(--pintura); }
 
 /* =====================================================================
@@ -278,17 +274,17 @@ h4.grupo { margin: 20px 0 8px; font: 700 18px var(--estrecha); color: var(--pint
 .modo-dibujo .panel-etiquetas { opacity: .35; pointer-events: none; }
 .pe-cab { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
 .pe-titulo { font: 700 18px var(--estrecha); color: var(--pintura); }
-.pe-ayuda { font-size: 13px; color: var(--pintura-2); }
 .pe-grupos { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .pe-grupo { flex: var(--n, 1) 1 calc(var(--n, 1) * 120px); min-width: 0; }
 .pe-grupo .botonera { grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); }
-.pe-g { display: block; margin: 0 0 5px 2px; font: 600 15px var(--estrecha); color: var(--pintura-2); }
+.pe-g { display: flex; align-items: center; gap: 6px; margin: 0 0 5px 2px; font: 700 14px var(--estrecha); letter-spacing: .06em; text-transform: uppercase; color: var(--c); }
+.pe-g::before { content: ''; width: 14px; height: 3px; border-radius: 2px; background: var(--c); }
 .botonera { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
 
-/* Cada botón es una ficha imantada: la tecla hace de dorsal */
+/* Cada botón es una ficha imantada del color de su grupo */
 .etiqueta {
-  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 9px;
-  min-height: 56px; padding: 6px 10px 6px 8px; text-align: left; border-radius: 10px; cursor: pointer;
+  position: relative; display: grid; align-content: center; row-gap: 2px;
+  min-height: 56px; padding: 6px 10px; text-align: left; border-radius: 10px; cursor: pointer;
   color: var(--pintura); font: inherit;
   background: color-mix(in srgb, var(--c) 16%, var(--pista));
   border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent);
@@ -297,13 +293,9 @@ h4.grupo { margin: 20px 0 8px; font: 700 18px var(--estrecha); color: var(--pint
 }
 .etiqueta:hover { background: color-mix(in srgb, var(--c) 26%, var(--pista)); }
 .etiqueta:active { transform: translateY(1px); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--c) 45%, transparent); }
-.dorsal-k {
-  grid-row: span 2; align-self: center;
-  font: 800 34px/.9 var(--marcador-letra); color: var(--c); min-width: .6em; text-align: center;
-}
 .et-nombre { font: 700 16px/1.08 var(--estrecha); overflow-wrap: anywhere; hyphens: auto; }
 .et-nombre.largo { font-size: 15px; }
-.etiqueta small { grid-column: 2; color: var(--pintura-2); font-size: 12px; }
+.etiqueta small { color: var(--pintura-2); font: 600 12px var(--marcador-letra); letter-spacing: .04em; min-height: 1em; }
 .etiqueta.grabando { animation: grabando 1s infinite; }
 .etiqueta.grabando small { color: var(--pintura); font-weight: 700; }
 @keyframes grabando { 50% { background: color-mix(in srgb, var(--c) 42%, var(--pista)); } }
@@ -350,17 +342,19 @@ h4.grupo-c .btn { margin-left: auto; }
   box-shadow: inset 0 -3px 0 var(--c);
 }
 .mini em { position: absolute; right: 3px; top: 3px; padding: 0 4px; border-radius: 2px; background: rgba(13, 34, 54, .85); font: 700 12px/1.4 var(--marcador-letra); font-style: normal; }
-.corte-info { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.corte-info b { font: 700 16px/1.15 var(--estrecha); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.corte-info small { color: var(--pintura-2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.corte-meta { display: flex; gap: 10px; align-items: baseline; }
-.corte-meta .min { font: 700 14px var(--marcador-letra); color: var(--pintura); }
-.corte-info .jug-c { color: var(--pintura); }
+.corte-nombre { flex: 1; min-width: 0; font: 700 16px/1.15 var(--estrecha); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .orden { display: flex; gap: 2px; }
 
 /* Editor de corte */
-.ed-cab { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-.ed-cab .muted { font: 700 15px var(--marcador-letra); }
+.ed-cab { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.ed-nombre { flex: 1; min-width: 0; font: 700 20px var(--estrecha); background: transparent; border-color: transparent; padding-left: 6px; }
+.ed-nombre:hover, .ed-nombre:focus { border-color: var(--raya); }
+.ed-cat { width: 100%; margin-bottom: 8px; border-left: 4px solid var(--c); font-weight: 600; }
+.ed-sec { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; }
+.ed-sec h4.grupo { margin: 0; flex: 1; }
+.ed-sec select { width: auto; }
+.ed-rep { margin: 8px 0 0; }
+.exp-dur { font: 800 28px var(--marcador-letra); margin: 4px 0 10px; }
 .bloque { padding: 10px; border-radius: var(--radio); background: var(--pista); border: 1.5px solid var(--raya); }
 .recorte { position: relative; height: 34px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--raya) 0 1.5px, transparent 1.5px 12px), var(--pista-media); margin: 4px 0 10px; }
 .rc-sel { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--c) 35%, transparent); border-top: 2px solid var(--c); border-bottom: 2px solid var(--c); }
@@ -369,19 +363,15 @@ h4.grupo-c .btn { margin-left: auto; }
 .rc-asa[data-asa=fin] { right: -7px; border-radius: 0 4px 4px 0; }
 .rc-asa::after { content: ''; position: absolute; inset: 9px 5px; border-left: 2px solid rgba(0, 0, 0, .45); border-right: 2px solid rgba(0, 0, 0, .45); }
 .rc-cabezal { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--marcador); pointer-events: none; }
-.rc-escala { display: flex; justify-content: space-between; margin: -6px 0 8px; font: 700 13px var(--marcador-letra); color: var(--pintura-3); }
-.tiempos { display: grid; gap: 6px; }
-.tiempo-ed { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.te-et { width: 42px; color: var(--pintura-2); font: 600 15px var(--estrecha); }
-.tiempo-ed input { width: 86px; font: 700 17px var(--marcador-letra); text-align: center; font-variant-numeric: tabular-nums; }
-.duracion { color: var(--pintura-2); font: 600 15px var(--estrecha); }
-.duracion b { color: var(--pintura); font: 800 19px var(--marcador-letra); }
-.ver-fuera { margin: 4px 0 0; font-size: 13px; }
+.tiempos { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.tiempo-ed { display: flex; align-items: center; gap: 3px; }
+.tiempo-ed input { width: 82px; font: 700 17px var(--marcador-letra); text-align: center; font-variant-numeric: tabular-nums; }
+.duracion { color: var(--pintura); font: 800 19px var(--marcador-letra); }
 .anotaciones { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 4px; }
-.anotaciones li { display: grid; gap: 6px; padding: 8px; background: var(--pista); border: 1.5px solid var(--raya); border-radius: var(--radio); font-size: 13px; }
+.anotaciones li { padding: 6px 8px; background: var(--pista); border: 1.5px solid var(--raya); border-radius: var(--radio); font-size: 13px; }
 .an-fila { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.an-tiempos label { display: inline-flex; align-items: center; gap: 4px; color: var(--pintura-2); }
-.an-tiempos input { width: 60px; min-height: 28px; padding: 2px 6px; }
+.an-fila label { display: inline-flex; align-items: center; gap: 4px; color: var(--pintura-2); }
+.an-fila input { width: 54px; min-height: 28px; padding: 2px 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; border: 1.5px solid var(--raya); font: 600 14px var(--estrecha); }
 .chip button { background: none; border: 0; color: var(--pintura-2); cursor: pointer; border-radius: 50%; width: 20px; height: 20px; }
@@ -393,7 +383,6 @@ details.jugadores summary { display: flex; align-items: center; gap: 8px; cursor
 details.jugadores summary::-webkit-details-marker { display: none; }
 details.jugadores summary::before { content: '▸'; color: var(--pintura-2); transition: transform .12s; }
 details.jugadores[open] summary::before { transform: rotate(90deg); }
-.resumen-jug { font: 500 13px var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
 .rejilla-jug { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; margin-top: 10px; }
 /* Jugador = camiseta con dorsal */
 .jug {
@@ -412,7 +401,6 @@ details.jugadores[open] summary::before { transform: rotate(90deg); }
 .lista-cab { display: grid; gap: 2px; }
 .lista-cab input { font: 700 20px var(--estrecha); background: transparent; border-color: transparent; padding-left: 4px; }
 .lista-cab input:hover, .lista-cab input:focus { border-color: var(--raya); }
-.lista-cab small { padding-left: 4px; }
 .lista .fila { margin: 6px 0 8px; }
 .lista-items .corte { background: var(--pista-media); }
 
@@ -452,7 +440,6 @@ details.pegar textarea { margin-top: 4px; }
   .cab .btn { min-height: 30px; padding: 0 9px; font-size: 14px; }
   .nombre-proyecto { flex-basis: 100%; order: 5; }
   .estudio .cab { flex-wrap: wrap; }
-  .pe-ayuda { display: none; }
   .pe-grupo { flex-basis: 100%; }
   .inicio-cab { grid-template-columns: 1fr; padding-top: 32px; gap: 24px; }
   .pista-dibujo { max-width: 560px; }
@@ -474,4 +461,3 @@ details.pegar textarea { margin-top: 4px; }
 /* Único movimiento automático: la carrera dibujada en la pizarra de la portada */
 .pista-dibujo .carrera { stroke-dasharray: 130; stroke-dashoffset: 130; animation: trazo 1s .35s cubic-bezier(.3, .7, .3, 1) forwards; }
 @keyframes trazo { to { stroke-dashoffset: 0; } }
-.pr-meta { display: flex; gap: 14px; flex-wrap: wrap; }

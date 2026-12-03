@@ -7,17 +7,19 @@ import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo 
 // ---------------------------------------------------------------------------
 // Panel por defecto: [nombre, color, tecla, grupo, segundos antes, segundos después, modo]
 // ---------------------------------------------------------------------------
+// Todos los botones de un mismo grupo comparten color.
+const COLOR_GRUPO = { 'Ataque': '#3b82f6', 'Defensa': '#ef4444', 'Situaciones especiales': '#f2a900' };
 const PANEL_DEFECTO = [
-  ['Ataque 3-1', '#3b82f6', '1', 'Ataque', 10, 4],
-  ['Ataque 4-0', '#06b6d4', '2', 'Ataque', 10, 4],
-  ['ABP', '#a855f7', '3', 'Ataque', 4, 8],
-  ['Defensa Posicional', '#ef4444', '4', 'Defensa', 10, 4],
-  ['Defensa de ABP', '#d946ef', '5', 'Defensa', 4, 8],
-  ['5x4', '#22c55e', '6', 'Situaciones especiales', 10, 5],
-  ['4x5', '#f97316', '7', 'Situaciones especiales', 10, 5],
-  ['Incorporaciones de portero', '#f2cc00', '8', 'Situaciones especiales', 8, 6],
+  ['Ataque 3-1', COLOR_GRUPO.Ataque, '1', 'Ataque', 10, 4],
+  ['Ataque 4-0', COLOR_GRUPO.Ataque, '2', 'Ataque', 10, 4],
+  ['ABP', COLOR_GRUPO.Ataque, '3', 'Ataque', 4, 8],
+  ['Defensa Posicional', COLOR_GRUPO.Defensa, '4', 'Defensa', 10, 4],
+  ['Defensa de ABP', COLOR_GRUPO.Defensa, '5', 'Defensa', 4, 8],
+  ['5x4', COLOR_GRUPO['Situaciones especiales'], '6', 'Situaciones especiales', 10, 5],
+  ['4x5', COLOR_GRUPO['Situaciones especiales'], '7', 'Situaciones especiales', 10, 5],
+  ['Incorporaciones de portero', COLOR_GRUPO['Situaciones especiales'], '8', 'Situaciones especiales', 8, 6],
 ];
-const VERSION_PANEL = 2;
+const VERSION_PANEL = 3;
 
 const panelPorDefecto = () =>
   PANEL_DEFECTO.map(([nombre, color, tecla, grupo, antes, despues, modo]) => ({
@@ -140,13 +142,29 @@ function normalizar(p) {
   p.listas ||= [];
   for (const c of p.clips) { c.anotaciones ||= []; c.nota ||= ''; c.nombre ||= ''; c.jugadores ||= []; }
   for (const k of p.panel) { k.modo ||= 'rapido'; k.grupo ||= 'Acciones'; }
+  unificarColores(p.panel);
   return p;
 }
 
+// El color de un grupo es el de su primer botón (o el del grupo por defecto).
+function unificarColores(panel, fijos = {}) {
+  const col = { ...fijos };
+  for (const k of panel) col[k.grupo] ||= k.color || COLOR_GRUPO[k.grupo] || '#38bdf8';
+  for (const k of panel) k.color = col[k.grupo];
+}
+function colorGrupo(g) { return P.panel.find((k) => k.grupo === g)?.color || COLOR_GRUPO[g] || '#38bdf8'; }
+
 // Panel de la versión 1 (8 botones en un solo grupo «Acciones») → grupos Ataque / Defensa / Situaciones especiales.
 function migrarPanel(p) {
-  if ((p.panelVersion || 1) >= VERSION_PANEL) return;
+  const ver = p.panelVersion || 1;
+  if (ver >= VERSION_PANEL) return;
   p.panelVersion = VERSION_PANEL;
+  if (ver < 2) migrarV1(p);
+  // Versión 3: un color por grupo.
+  for (const k of p.panel) if (COLOR_GRUPO[k.grupo]) k.color = COLOR_GRUPO[k.grupo];
+}
+
+function migrarV1(p) {
   const v1 = ['Ataque 3-1', 'Ataque 4-0', 'Defensa Posicional', 'ABP', 'Defensa de ABP', '5x4', '4x5', 'Situaciones Especiales'];
   const deV1 = (k) => k.grupo === 'Acciones' && v1.includes(k.nombre);
   if (!p.panel.some(deV1)) return;
@@ -186,15 +204,13 @@ async function pintarInicio() {
         const mini = p.clips.find((c) => c.miniatura)?.miniatura;
         return `<article class="proyecto" data-id="${p.id}">
           <span class="pr-mini" ${mini ? `style="background-image:url(${mini})"` : ''}></span>
-          <div class="pr-info"><b>${esc(p.nombre)}</b>
-          <small class="pr-meta"><span>${esc(p.video?.nombre || 'Sin vídeo')}</span>${p.video?.duracion ? `<span>${fmt(p.video.duracion, false)}</span>` : ''}</small>
-          <small class="pr-meta"><span>${p.clips.length} ${p.clips.length === 1 ? 'corte' : 'cortes'}</span><span>${p.listas.length} ${p.listas.length === 1 ? 'lista' : 'listas'}</span><span>Editado el ${new Date(p.modificado).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}</span></small></div>
+          <div class="pr-info"><b>${esc(p.nombre)}</b></div>
           <div class="pr-acc"><button class="btn prim" data-acc="abrir">Abrir</button>
           <button class="btn" data-acc="duplicar">Duplicar</button>
           <button class="btn peligro" data-acc="borrar">Borrar</button></div>
         </article>`;
       }).join('')
-    : `<div class="vacio"><b>Todavía no hay ningún análisis.</b><br>Crea uno nuevo y elige el vídeo del partido.</div>`;
+    : `<div class="vacio">Sin análisis</div>`;
 }
 
 $('#lista-proyectos').addEventListener('click', async (e) => {
@@ -218,7 +234,7 @@ $('#lista-proyectos').addEventListener('click', async (e) => {
 
 $('#btn-nuevo').addEventListener('click', async () => {
   const hoy = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
-  const nombre = await pedirTexto('Nuevo análisis', `Partido ${hoy}`, { aceptar: 'Crear', ayuda: 'Por ejemplo: «J7 · Local – Visitante».' });
+  const nombre = await pedirTexto('Nuevo análisis', `Partido ${hoy}`, { aceptar: 'Crear' });
   if (nombre === null) return;
   const p = normalizar({ id: uid(), nombre: nombre.trim() || 'Análisis', creado: Date.now(), modificado: Date.now(), video: null, panelVersion: VERSION_PANEL });
   await almacen.guardar(p);
@@ -362,14 +378,11 @@ function mostrarSinVideo(handle) {
   const n = P.video?.nombre;
   sinVideo.innerHTML = `<div class="sv-caja">
     <h2>${n ? 'Abre el vídeo del partido' : 'Elige el vídeo del partido'}</h2>
-    ${n ? `<p>Este análisis usa <b>${esc(n)}</b>${P.video.tamano ? ` (${(P.video.tamano / 1048576).toFixed(0)} MB)` : ''}. Por seguridad, el navegador pide que lo abras de nuevo.</p>`
-        : '<p>Funciona con MP4 (H.264), WebM y, en la mayoría de navegadores, MOV. El vídeo no se sube a ningún sitio.</p>'}
     <div class="fila centro">
       ${handle ? `<button type="button" class="btn prim" data-sv="permiso">Abrir «${esc(n)}»</button>` : ''}
       <button type="button" class="btn ${handle ? '' : 'prim'}" data-sv="elegir">Elegir archivo de vídeo…</button>
     </div>
-    <form class="sv-url" data-sv="url"><input type="url" name="url" placeholder="…o pega la dirección de un vídeo (https://…/partido.mp4)" value="${esc(P.video?.url || '')}"><button class="btn">Cargar</button></form>
-    <p class="muted">También puedes arrastrar el archivo aquí.</p>
+    <form class="sv-url" data-sv="url"><input type="url" name="url" placeholder="https://…/partido.mp4" value="${esc(P.video?.url || '')}"><button class="btn">Cargar</button></form>
   </div>`;
   sinVideo.hidden = false;
   sinVideo.onclick = async (e) => {
@@ -802,24 +815,21 @@ function pintarPanel() {
   panelEl.innerHTML = `
     <div class="pe-cab">
       <span class="pe-titulo">Panel de análisis</span>
-      <span class="muted pe-ayuda">Pulsa un botón (o su tecla) en el momento de la acción para guardar el corte.</span>
       <span class="espacio"></span>
       <button type="button" class="btn peq" data-acc="deshacer-ultimo" title="Borra el último corte guardado" ${P.clips.length ? '' : 'disabled'}>Deshacer último</button>
       <button type="button" class="btn peq" data-acc="editar-panel">Editar panel</button>
     </div>
     <div class="pe-grupos">
     ${gs.map((g) => `
-      <div class="pe-grupo" style="--n:${P.panel.filter((k) => (k.grupo || 'Acciones') === g).length}">
+      <div class="pe-grupo" style="--n:${P.panel.filter((k) => (k.grupo || 'Acciones') === g).length};--c:${colorGrupo(g)}">
         ${gs.length > 1 ? `<span class="pe-g">${esc(g)}</span>` : ''}
         <div class="botonera">
           ${P.panel.filter((k) => (k.grupo || 'Acciones') === g).map((k) => {
             const pend = pendientes.has(k.id);
-            const n = P.clips.filter((c) => c.cat === k.id).length;
             return `<button type="button" class="etiqueta${pend ? ' grabando' : ''}" data-cat="${k.id}" style="--c:${k.color}"
               title="${k.modo === 'manual' ? 'Pulsa al empezar y al terminar la jugada' : `Guarda ${k.antes} s antes y ${k.despues} s después`}">
-              <span class="dorsal-k" aria-label="Tecla ${esc((k.tecla || '').toUpperCase())}">${esc((k.tecla || '').toUpperCase())}</span>
               <span class="et-nombre${k.nombre.split(' ').some((w) => w.length > 11) ? ' largo' : ''}">${esc(k.nombre).replace(/-/g, '\u2011')}</span>
-              <small>${pend ? `● Desde ${fmt(pendientes.get(k.id), false)} · pulsa para cerrar` : `${n} ${n === 1 ? 'corte' : 'cortes'}`}</small>
+              <small>${pend ? `● ${fmt(pendientes.get(k.id), false)}` : k.tecla ? `Tecla ${esc(k.tecla.toUpperCase())}` : ''}</small>
             </button>`;
           }).join('')}
         </div>
@@ -845,14 +855,13 @@ panelEl.addEventListener('click', (e) => {
 function htmlEditarPanel() {
   return `
     <h3>Editar panel</h3>
-    <p class="muted">«Antes / después»: segundos que se guardan alrededor del momento en que pulsas. «Inicio y fin»: pulsas al empezar y al terminar la jugada. Los cortes ya guardados no cambian.</p>
     <datalist id="dl-grupos">${grupos().map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
     <div class="filas-cat">
     ${P.panel.map((k, i) => {
       const dup = k.tecla && P.panel.some((o) => o !== k && o.tecla && o.tecla.toLowerCase() === k.tecla.toLowerCase());
       return `<div class="fila-cat" data-id="${k.id}">
         <div class="fc-1">
-          <input type="color" data-k="color" value="${esc(k.color)}" title="Color">
+          <input type="color" data-k="color" value="${esc(k.color)}" title="Color del grupo «${esc(k.grupo)}»">
           <input data-k="nombre" value="${esc(k.nombre)}" aria-label="Nombre" placeholder="Nombre">
           <input data-k="tecla" value="${esc(k.tecla || '')}" maxlength="1" class="tecla${dup ? ' error' : ''}" title="${dup ? 'Tecla repetida' : 'Tecla rápida'}" aria-label="Tecla">
         </div>
@@ -896,7 +905,8 @@ function abrirEditorPanel() {
     if (acc === 'nueva-cat') {
       const usadas = new Set(P.panel.map((k) => (k.tecla || '').toLowerCase()));
       const tecla = [...'1234567890qwertyuiopasdfghjklzxcvbn'].find((t) => !usadas.has(t) && !TECLAS_RESERVADAS.has(t)) || '';
-      P.panel.push({ id: uid(), nombre: 'Nueva acción', color: '#38bdf8', tecla, grupo: grupos().at(-1) || 'Acciones', antes: 8, despues: 4, modo: 'rapido' });
+      const grupo = grupos().at(-1) || 'Acciones';
+      P.panel.push({ id: uid(), nombre: 'Nueva acción', color: colorGrupo(grupo), tecla, grupo, antes: 8, despues: 4, modo: 'rapido' });
     } else if (acc === 'borrar-cat') {
       const id = b.closest('[data-id]').dataset.id;
       const n = P.clips.filter((x) => x.cat === id).length;
@@ -930,11 +940,25 @@ function abrirEditorPanel() {
       if (TECLAS_RESERVADAS.has(val)) { toast('Esa tecla se usa para el reproductor'); val = ''; t.value = ''; }
     }
     if (t.dataset.k === 'grupo') val = val.trim() || 'Acciones';
+    if (t.dataset.k === 'color') {
+      // El color es del grupo: cambia todos sus botones.
+      for (const o of P.panel) if (o.grupo === k.grupo) o.color = val;
+      $$('.fila-cat', w).forEach((f) => { if (P.panel.find((o) => o.id === f.dataset.id)?.grupo === k.grupo) f.querySelector('[data-k=color]').value = val; });
+      return guardar();
+    }
     k[t.dataset.k] = val;
     guardar();
   });
   w.addEventListener('change', (e) => {
-    if (e.target.dataset.k === 'modo' || e.target.dataset.k === 'tecla') pintar();
+    const k = e.target.dataset.k;
+    if (k === 'grupo') {
+      // Al pasar a otro grupo, el botón toma su color.
+      const o = P.panel.find((x) => x.id === e.target.closest('[data-id]').dataset.id);
+      o.color = P.panel.find((x) => x !== o && x.grupo === o.grupo)?.color || COLOR_GRUPO[o.grupo] || o.color;
+      unificarColores(P.panel);
+      guardar();
+    }
+    if (k === 'modo' || k === 'tecla' || k === 'grupo') pintar();
   });
 }
 
@@ -955,18 +979,16 @@ function htmlPlantilla() {
   const js = jugadoresActivos();
   return `
     <h3>Plantilla del equipo</h3>
-    <p class="muted">Es la misma para todos los análisis. En cada corte podrás marcar qué jugadores participan.</p>
     ${js.length ? `<div class="filas-jug">${js.map((j) => `
       <div class="fila-jug" data-jug="${j.id}">
         <input data-j="dorsal" value="${esc(j.dorsal)}" class="dorsal" aria-label="Dorsal" placeholder="Nº" maxlength="3">
         <input data-j="nombre" value="${esc(j.nombre)}" aria-label="Nombre" placeholder="Nombre">
         <select data-j="pos" aria-label="Posición">${POSICIONES.map((p) => `<option value="${p}" ${p === (j.pos || '') ? 'selected' : ''}>${p || 'Posición…'}</option>`).join('')}</select>
         <button type="button" class="btn icono peq peligro" data-acc="borrar-jug" title="Quitar de la plantilla">✕</button>
-      </div>`).join('')}</div>` : '<div class="vacio">Todavía no hay jugadores.</div>'}
+      </div>`).join('')}</div>` : '<div class="vacio">Sin jugadores</div>'}
     <div class="fila"><button type="button" class="btn" data-acc="nuevo-jug">＋ Añadir jugador</button></div>
     <details class="pegar">
       <summary>Pegar una lista de jugadores</summary>
-      <p class="muted">Un jugador por línea: dorsal y nombre (por ejemplo «10 Juan Pérez»). Puedes copiarla de Excel.</p>
       <textarea rows="5" id="pegar-jug" placeholder="1 Carlos Ruiz&#10;4 Mario López&#10;10 Juan Pérez"></textarea>
       <div class="fila"><button type="button" class="btn" data-acc="pegar-jug">Añadir a la plantilla</button></div>
     </details>
@@ -1047,22 +1069,15 @@ function ordenVisible() {
 
 function itemCorte(c, { check = true, extra = '' } = {}) {
   const k = cat(c.cat);
-  const nd = c.anotaciones.length;
-  const js = c.jugadores.map(jugador).sort(ordenDorsal);
   return `<li class="corte${rep.clip === c ? ' sonando' : ''}" data-clip="${c.id}" style="--c:${k.color}">
     ${check ? `<input type="checkbox" class="sel" data-sel="${c.id}" ${seleccion.has(c.id) ? 'checked' : ''} aria-label="Seleccionar">` : ''}
-    <span class="mini" data-mini="${c.id}" ${c.miniatura ? `style="background-image:url(${c.miniatura})"` : ''}><em>${(c.fin - c.inicio).toFixed(0)} s</em></span>
-    <span class="corte-info">
-      <b>${esc(c.nombre || k.nombre)}</b>
-      <small class="corte-meta"><span class="min">${fmt(c.marca ?? c.inicio, false)}</span>${c.nombre ? `<span>${esc(k.nombre)}</span>` : ''}${nd ? `<span>✎ ${nd}</span>` : ''}</small>
-      ${js.length ? `<small class="jug-c" title="${esc(js.map(etiquetaJug).join(', '))}">👤 ${esc(js.map((j) => j.dorsal || j.nombre.split(' ')[0]).join(', '))}</small>` : ''}
-      ${c.nota ? `<small class="nota-c">${esc(c.nota)}</small>` : ''}
-    </span>${extra}
+    <span class="mini" data-mini="${c.id}" ${c.miniatura ? `style="background-image:url(${c.miniatura})"` : ''}><em>${fmt(c.marca ?? c.inicio, false)}</em></span>
+    <b class="corte-nombre">${esc(c.nombre || k.nombre)}</b>${extra}
   </li>`;
 }
 
 function htmlCortes() {
-  if (!P.clips.length) return `<div class="vacio">Aún no hay cortes. Pulsa los botones del <b>panel de análisis</b>, debajo del vídeo, mientras ves el partido.</div>`;
+  if (!P.clips.length) return `<div class="vacio">Sin cortes</div>`;
   const cs = clipsFiltrados();
   const opcionesListas = P.listas.map((l) => `<option value="${l.id}">${esc(l.nombre)}</option>`).join('');
   const conJug = [...new Set(P.clips.flatMap((c) => c.jugadores))].map(jugador).sort(ordenDorsal);
@@ -1090,7 +1105,7 @@ function htmlCortes() {
         <option value="tiempo" ${filtros.orden === 'tiempo' ? 'selected' : ''}>Por minuto</option></select>
       ${conJug.length ? `<select data-f="jug" aria-label="Jugador" class="ancho"><option value="">Todos los jugadores</option>
         ${conJug.map((j) => `<option value="${j.id}" ${filtros.jug === j.id ? 'selected' : ''}>${esc(etiquetaJug(j))}</option>`).join('')}</select>` : ''}
-      <input type="search" data-f="texto" value="${esc(filtros.texto)}" placeholder="Buscar por nombre o notas…" aria-label="Buscar">
+      <input type="search" data-f="texto" value="${esc(filtros.texto)}" placeholder="Buscar…" aria-label="Buscar">
     </div>
     <div class="barra-sel">
       <label class="chk"><input type="checkbox" data-acc="sel-todo" ${cs.length && cs.every((c) => seleccion.has(c.id)) ? 'checked' : ''}> ${seleccion.size ? `<b>${seleccion.size}</b> seleccionados` : 'Seleccionar'}</label>
@@ -1100,7 +1115,7 @@ function htmlCortes() {
         <button type="button" class="btn peq" data-acc="exp-sel">Exportar vídeo</button>
         <button type="button" class="btn peq peligro" data-acc="borrar-sel">Borrar</button>` : ''}
     </div>
-    ${cs.length ? cuerpo : '<div class="vacio">No hay cortes con ese filtro.</div>'}`;
+    ${cs.length ? cuerpo : '<div class="vacio">Sin resultados</div>'}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1111,12 +1126,10 @@ function htmlJugadoresCorte(c) {
   const disponibles = [...jugadoresActivos(), ...sel.filter((j) => j.baja)].sort(ordenDorsal);
   return `
     <details class="jugadores" ${jugAbierto ? 'open' : ''}>
-      <summary><span>Jugadores implicados</span> <span class="cuenta">${sel.length || ''}</span>
-        <span class="muted resumen-jug">${sel.length ? esc(sel.map((j) => j.dorsal || j.nombre).join(', ')) : 'Pulsa para elegir'}</span></summary>
+      <summary><span>Jugadores</span> <span class="cuenta">${sel.length || ''}</span></summary>
       ${disponibles.length ? `<div class="rejilla-jug">${disponibles.map((j) => `
         <button type="button" class="jug${c.jugadores.includes(j.id) ? ' on' : ''}" data-toggle-jug="${j.id}" aria-pressed="${c.jugadores.includes(j.id)}">
-          <b>${esc(j.dorsal || '–')}</b><span>${esc(j.nombre || 'Sin nombre')}</span></button>`).join('')}</div>`
-        : '<p class="muted">Aún no has creado la plantilla del equipo.</p>'}
+          <b>${esc(j.dorsal || '–')}</b><span>${esc(j.nombre || 'Sin nombre')}</span></button>`).join('')}</div>` : ''}
       <div class="fila">
         <button type="button" class="btn peq" data-acc="editar-plantilla">${disponibles.length ? 'Editar plantilla' : '＋ Crear plantilla'}</button>
         ${sel.length ? '<button type="button" class="btn peq" data-acc="limpiar-jug">Quitar todos</button>' : ''}
@@ -1130,79 +1143,62 @@ function htmlEditor(c) {
   const enListas = P.listas.filter((l) => l.clips.includes(c.id));
   const k = cat(c.cat);
   return `
-    <div class="ed-cab">
-      <button type="button" class="btn peq" data-acc="cerrar-editor">← Cortes</button>
-      <span class="espacio"></span>
+    <div class="ed-cab" style="--c:${k.color}">
+      <button type="button" class="btn icono peq" data-acc="cerrar-editor" title="Volver a los cortes">←</button>
+      <input class="ed-nombre" data-ed="nombre" value="${esc(c.nombre)}" placeholder="${esc(k.nombre)} · ${fmt(c.marca ?? c.inicio, false)}" maxlength="120" aria-label="Nombre del corte">
       <button type="button" class="btn icono peq" data-acc="ed-ant" title="Corte anterior" ${pos > 0 ? '' : 'disabled'}>‹</button>
-      <span class="muted">${pos + 1} / ${lista.length}</span>
       <button type="button" class="btn icono peq" data-acc="ed-sig" title="Corte siguiente" ${pos >= 0 && pos < lista.length - 1 ? '' : 'disabled'}>›</button>
     </div>
-    <label class="campo"><span>Nombre del corte</span>
-      <input data-ed="nombre" value="${esc(c.nombre)}" placeholder="${esc(k.nombre)} · ${fmt(c.marca ?? c.inicio, false)}" maxlength="120"></label>
-    <label class="campo"><span>Categoría</span>
-      <select data-ed="cat">${P.panel.map((o) => `<option value="${o.id}" ${o.id === c.cat ? 'selected' : ''}>${esc(o.nombre)}</option>`).join('')}</select></label>
-
-    ${htmlJugadoresCorte(c)}
+    <select class="ed-cat" data-ed="cat" aria-label="Categoría" style="--c:${k.color}">${P.panel.map((o) => `<option value="${o.id}" ${o.id === c.cat ? 'selected' : ''}>${esc(o.nombre)}</option>`).join('')}</select>
 
     <div class="bloque">
-      <div class="recorte" id="recorte" title="Arrastra los extremos para recortar o alargar. Si arrastras más allá del borde, la barra se amplía.">
+      <div class="recorte" id="recorte" title="Arrastra los extremos para recortar o alargar">
         <div class="rc-sel" id="rc-sel"><span class="rc-asa" data-asa="inicio"></span><span class="rc-asa" data-asa="fin"></span></div>
         <div class="rc-cabezal" id="rc-cabezal"></div>
       </div>
-      <div class="rc-escala"><span id="rc-a"></span><span id="rc-b"></span></div>
       <div class="tiempos">
         ${['inicio', 'fin'].map((x) => `<div class="tiempo-ed">
-          <span class="te-et">${x === 'inicio' ? 'Inicio' : 'Fin'}</span>
-          <button type="button" class="btn peq" data-ajuste="${x}" data-d="-5" title="5 s antes">−5</button>
           <button type="button" class="btn icono peq" data-ajuste="${x}" data-d="-0.5" title="0,5 s antes">−</button>
-          <input data-ed="${x}" value="${fmt(c[x])}" aria-label="${x}">
+          <input data-ed="${x}" value="${fmt(c[x])}" aria-label="${x === 'inicio' ? 'Inicio' : 'Fin'}" title="${x === 'inicio' ? 'Inicio' : 'Fin'}">
           <button type="button" class="btn icono peq" data-ajuste="${x}" data-d="0.5" title="0,5 s después">+</button>
-          <button type="button" class="btn peq" data-ajuste="${x}" data-d="5" title="5 s después">+5</button>
           <button type="button" class="btn peq" data-fijar="${x}" title="Usar el momento actual del vídeo">Aquí</button>
         </div>`).join('')}
-        <div class="duracion">Duración <b id="ed-dur">${(c.fin - c.inicio).toFixed(1)} s</b></div>
       </div>
-      <div class="fila">
-        <button type="button" class="btn prim" data-acc="rep-clip">▶ Reproducir corte</button>
-        <label class="chk"><input type="checkbox" data-ed="bucle" ${rep.bucle ? 'checked' : ''}> En bucle</label>
-      </div>
-      <div class="fila ver-fuera">
-        <button type="button" class="btn peq" data-acc="ver-antes" title="Reproduce desde 10 s antes del inicio">◀ Ver lo anterior</button>
-        <button type="button" class="btn peq" data-acc="ver-despues" title="Sigue reproduciendo después del final">Ver lo siguiente ▶</button>
-        <span class="muted">y pulsa «Aquí» para ampliar</span>
+      <div class="fila ed-rep">
+        <button type="button" class="btn icono peq" data-acc="ver-antes" title="Ver lo anterior">⏮</button>
+        <button type="button" class="btn prim peq" data-acc="rep-clip">▶ Reproducir</button>
+        <button type="button" class="btn icono peq" data-acc="ver-despues" title="Ver lo siguiente">⏭</button>
+        <label class="chk" title="En bucle"><input type="checkbox" data-ed="bucle" ${rep.bucle ? 'checked' : ''}> ⟳</label>
+        <span class="espacio"></span>
+        <b class="duracion" id="ed-dur">${(c.fin - c.inicio).toFixed(1)} s</b>
       </div>
     </div>
 
-    <label class="campo"><span>Notas</span><textarea data-ed="nota" rows="3" placeholder="Qué pasa, qué corregir…">${esc(c.nota)}</textarea></label>
+    ${htmlJugadoresCorte(c)}
 
-    <h4 class="grupo">Dibujos</h4>
+    <textarea data-ed="nota" rows="2" placeholder="Notas" aria-label="Notas">${esc(c.nota)}</textarea>
+
+    <div class="ed-sec"><h4 class="grupo">Dibujos</h4><button type="button" class="btn peq" data-acc="dibujar" title="Dibujar en el fotograma actual">✎ Dibujar</button></div>
     ${c.anotaciones.length ? `<ul class="anotaciones">${c.anotaciones.map((a) => `
-      <li data-anot="${a.id}">
-        <div class="an-fila">
-          <button type="button" class="link" data-acc="ir-anot" title="Ir a este fotograma">${fmt(a.t)}</button>
-          <span>${a.formas.length} ${a.formas.length === 1 ? 'dibujo' : 'dibujos'}</span>
-          <span class="espacio"></span>
-          <button type="button" class="btn peq" data-acc="editar-anot">Editar</button>
-          <button type="button" class="btn icono peq peligro" data-acc="borrar-anot" title="Borrar">✕</button>
-        </div>
-        <div class="an-fila an-tiempos">
-          <label title="Segundos que la imagen se queda congelada mostrando el dibujo">Imagen congelada <input type="number" data-anot-k="pausa" value="${a.pausa}" min="0" max="120" step="0.5"> s</label>
-          <label title="Segundos que el dibujo sigue en pantalla después, con el vídeo en marcha">Después, en movimiento <input type="number" data-anot-k="visible" value="${a.visible}" min="0" max="120" step="0.5"> s</label>
-          <span class="muted an-total">En pantalla ${+(a.pausa + a.visible).toFixed(1)} s</span>
-        </div>
-      </li>`).join('')}</ul>` : '<p class="muted">Pon el vídeo en el fotograma que quieras explicar y pulsa «Dibujar». Al reproducir, la imagen se detendrá ahí mostrando los dibujos.</p>'}
-    <button type="button" class="btn" data-acc="dibujar">✎ Dibujar en el fotograma actual</button>
+      <li data-anot="${a.id}" class="an-fila">
+        <button type="button" class="link" data-acc="ir-anot" title="Ir a este fotograma">${fmt(a.t)}</button>
+        <label title="Segundos con la imagen congelada">Pausa<input type="number" data-anot-k="pausa" value="${a.pausa}" min="0" max="120" step="0.5"></label>
+        <label title="Segundos que sigue con el vídeo en marcha">Después<input type="number" data-anot-k="visible" value="${a.visible}" min="0" max="120" step="0.5"></label>
+        <span class="espacio"></span>
+        <button type="button" class="btn icono peq" data-acc="editar-anot" title="Editar">✎</button>
+        <button type="button" class="btn icono peq peligro" data-acc="borrar-anot" title="Borrar">✕</button>
+      </li>`).join('')}</ul>` : ''}
 
-    <h4 class="grupo">Listas de reproducción</h4>
-    <div class="chips">${enListas.map((l) => `<span class="chip">${esc(l.nombre)} <button type="button" data-acc="quitar-de-lista" data-lista="${l.id}" title="Quitar de la lista">✕</button></span>`).join('') || '<span class="muted">En ninguna lista.</span>'}</div>
-    <select data-acc="a-lista-uno" aria-label="Añadir a lista"><option value="">Añadir a lista…</option>
-      ${P.listas.filter((l) => !l.clips.includes(c.id)).map((l) => `<option value="${l.id}">${esc(l.nombre)}</option>`).join('')}<option value="__nueva">＋ Nueva lista…</option></select>
+    <div class="ed-sec"><h4 class="grupo">Listas</h4>
+      <select data-acc="a-lista-uno" aria-label="Añadir a lista"><option value="">＋ Añadir…</option>
+      ${P.listas.filter((l) => !l.clips.includes(c.id)).map((l) => `<option value="${l.id}">${esc(l.nombre)}</option>`).join('')}<option value="__nueva">＋ Nueva lista…</option></select></div>
+    ${enListas.length ? `<div class="chips">${enListas.map((l) => `<span class="chip">${esc(l.nombre)} <button type="button" data-acc="quitar-de-lista" data-lista="${l.id}" title="Quitar de la lista">✕</button></span>`).join('')}</div>` : ''}
 
     <div class="fila sep">
-      <button type="button" class="btn" data-acc="exp-clip">Exportar vídeo</button>
-      <button type="button" class="btn" data-acc="duplicar-clip">Duplicar</button>
+      <button type="button" class="btn peq" data-acc="exp-clip">Exportar</button>
+      <button type="button" class="btn peq" data-acc="duplicar-clip">Duplicar</button>
       <span class="espacio"></span>
-      <button type="button" class="btn peligro" data-acc="borrar-clip">Borrar corte</button>
+      <button type="button" class="btn peq peligro" data-acc="borrar-clip">Borrar</button>
     </div>`;
 }
 
@@ -1224,8 +1220,6 @@ function pintarRecorte() {
   $('#rc-sel').style.left = pct(c.inicio) + '%';
   $('#rc-sel').style.width = pct(c.fin) - pct(c.inicio) + '%';
   $('#rc-sel').style.setProperty('--c', cat(c.cat).color);
-  $('#rc-a').textContent = fmt(a, false);
-  $('#rc-b').textContent = fmt(b, false);
   $('[data-ed=inicio]').value = fmt(c.inicio);
   $('[data-ed=fin]').value = fmt(c.fin);
   $('#ed-dur').textContent = (c.fin - c.inicio).toFixed(1) + ' s';
@@ -1299,14 +1293,12 @@ function cerrarEditor(repintar = true) {
 function htmlListas() {
   const sonando = rep.modo === 'lista' ? rep.lista : null;
   return `
-    <div class="ayuda-linea"><span>Agrupa cortes para verlos seguidos o exportarlos en un solo vídeo. Se añaden desde la pestaña <b>Cortes</b>.</span>
-      <button type="button" class="btn peq prim" data-acc="nueva-lista">＋ Nueva lista</button></div>
+    <div class="fila der"><button type="button" class="btn peq prim" data-acc="nueva-lista">＋ Nueva lista</button></div>
     ${P.listas.length ? P.listas.map((l) => {
       const cs = clipsDeLista(l);
       return `<section class="lista${sonando === l ? ' sonando' : ''}" data-lista="${l.id}">
         <div class="lista-cab">
           <input data-campo="lista-nombre" value="${esc(l.nombre)}" aria-label="Nombre de la lista">
-          <small class="muted">${cs.length} cortes · ${fmt(duracionTotal(cs), false)}</small>
         </div>
         <div class="fila">
           <button type="button" class="btn peq prim" data-acc="rep-lista" ${cs.length ? '' : 'disabled'}>▶ Reproducir</button>
@@ -1321,13 +1313,13 @@ function htmlListas() {
             <button type="button" class="btn icono peq" data-acc="lista-bajar" data-i="${i}" title="Bajar" ${i < cs.length - 1 ? '' : 'disabled'}>↓</button>
             <button type="button" class="btn icono peq" data-acc="lista-quitar" data-i="${i}" title="Quitar de la lista">✕</button></span>`,
         }).replace('<li class="corte', `<li draggable="true" data-i="${i}" class="${sonando === l && rep.i === i ? 'actual ' : ''}corte`)).join('')}</ol>`
-          : '<p class="muted">Lista vacía. En «Cortes», marca los que quieras y elige «Añadir a lista».</p>'}
+          : '<div class="vacio">Lista vacía</div>'}
       </section>`;
-    }).join('') : '<div class="vacio">No hay listas. Crea una, o selecciona cortes en la pestaña «Cortes» y elige «Añadir a lista».</div>'}`;
+    }).join('') : '<div class="vacio">Sin listas</div>'}`;
 }
 
 async function nuevaLista(ids = []) {
-  const nombre = await pedirTexto('Nueva lista de reproducción', `Lista ${P.listas.length + 1}`, { aceptar: 'Crear', ayuda: 'Por ejemplo: «Salidas de presión», «Errores en defensa», «Para el vídeo del martes».' });
+  const nombre = await pedirTexto('Nueva lista de reproducción', `Lista ${P.listas.length + 1}`, { aceptar: 'Crear' });
   if (nombre === null) return null;
   const l = { id: uid(), nombre: nombre.trim() || 'Lista', clips: [...ids] };
   P.listas.push(l);
@@ -1549,7 +1541,6 @@ lateral.addEventListener('input', (e) => {
     const a = clipAbierto.anotaciones.find((x) => x.id === t.closest('[data-anot]').dataset.anot);
     a[t.dataset.anotK] = Math.max(0, parseFloat(t.value.replace(',', '.')) || 0);
     guardar();
-    t.closest('[data-anot]').querySelector('.an-total').textContent = `En pantalla ${+(a.pausa + a.visible).toFixed(1)} s`;
     return;
   }
   if (t.dataset.campo === 'lista-nombre') {
@@ -1681,8 +1672,7 @@ function exportar(clips, nombre) {
   const total = duracionTotal(clips);
   const caja = abrirModal(`
     <h3>Exportar «${esc(nombre)}»</h3>
-    <p>${clips.length} ${clips.length === 1 ? 'corte' : 'cortes'} · ${fmt(total, false)} con las pausas de los dibujos.</p>
-    <p class="muted">Se graba en tiempo real, así que tarda lo mismo que dura. Mantén esta pestaña abierta y visible mientras tanto.</p>
+    <p class="exp-dur">${fmt(total, false)}</p>
     <label class="chk"><input type="checkbox" id="exp-rot" checked> Rótulo con la categoría y el minuto</label>
     <div id="exp-progreso" hidden><progress id="exp-barra" max="1" value="0"></progress><p id="exp-txt" class="muted"></p></div>
     <div class="fila der"><button type="button" class="btn" id="exp-cancelar">Cancelar</button><button type="button" class="btn prim" id="exp-empezar">Empezar</button></div>`);
@@ -1743,7 +1733,6 @@ $('#btn-ayuda').addEventListener('click', () => {
       <tr><td><kbd>Esc</kbd></td><td>Anular jugadas «inicio y fin» abiertas</td></tr>
       <tr><td colspan="2"><b>Al dibujar:</b> <kbd>V</kbd> mover, <kbd>P</kbd> lápiz, <kbd>A</kbd> flecha, <kbd>L</kbd> línea, <kbd>C</kbd> círculo, <kbd>F</kbd> foco, <kbd>R</kbd> rectángulo, <kbd>Z</kbd> zona, <kbd>T</kbd> texto, <kbd>Supr</kbd> borrar, <kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer, <kbd>Intro</kbd> cerrar zona.</td></tr>
     </table>
-    <p class="muted">Todo se guarda en este navegador. Usa «Exportar análisis» para hacer copia de seguridad.</p>
     <div class="fila der"><button type="button" class="btn prim" data-cerrar>Entendido</button></div>`).querySelector('[data-cerrar]').onclick = cerrarModal;
 });
 
