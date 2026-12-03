@@ -16,78 +16,76 @@
 .cal-mes span { color: var(--marcador); }
 h3, h4, h5 { font-family: var(--estrecha); }
 
-/* ---------- Portada: el pabellón en penumbra y la pizarra viva ---------- */
-.portada { --p: 0; --s: 0; position: relative; height: 300vh; background: #000; color: #fff; }
-/* Formato horizontal: el duelo a la izquierda y la marca a la derecha.
-   Al deslizar, la foto se funde a negro y en su lugar aparece el lema. */
-.portada-fija {
-  position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
-  display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); align-items: center;
+/* ---------- Portada: la pizarra del logotipo cobra vida ----------
+   Fondo hueso como la marca. Al abrir se dibujan las líneas de la pista; al
+   deslizar se apartan las letras, la pizarra se acerca y juega la jugada,
+   aparece el lema «ALL TOGETHER» y después «Elige equipo».
+   portada.js da el avance de cada tramo en --fuera, --acerca, --sube,
+   --desv, --entra y --sale (0 → 1). */
+.portada {
+  --fuera: 0; --acerca: 0; --sube: 0; --desv: 0; --entra: 0; --sale: 0; --zoom: 1.05;
+  position: relative; height: 290vh; background: var(--pista); color: var(--pintura);
 }
-.portada-img {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 70%;
-  transform: scale(calc(1.02 + .08 * var(--p))); transform-origin: 30% 70%;
-  filter: brightness(.7) saturate(.85) contrast(1.06);
-  opacity: calc(1 - 1.15 * var(--s));
-}
-/* Ensombrecida, más aún a la derecha donde va la marca */
-.portada-sombra {
-  position: absolute; inset: 0;
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, .3) 0%, rgba(0, 0, 0, .42) 42%, rgba(0, 0, 0, .86) 64%, rgba(0, 0, 0, .9) 100%),
-    linear-gradient(rgba(0, 0, 0, .5), transparent 32%, transparent 70%, #000 100%);
-}
-.portada-lema {
-  position: relative; z-index: 1; grid-column: 1; margin: 0; padding-left: clamp(24px, 6vw, 96px);
-  font-family: var(--ancha); font-weight: 900; font-stretch: 125%; text-transform: uppercase;
-  font-size: clamp(34px, 5.6vw, 104px); line-height: .88; letter-spacing: -.02em;
-  opacity: calc(1.4 * var(--s) - .4); transform: translateX(calc((1 - var(--s)) * -6vw));
-}
-.portada-lema::after { content: ''; display: block; width: 1.4em; height: .14em; margin-top: .22em; background: var(--marcador); }
+.portada-fija { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; }
 .portada-lockup {
-  position: relative; z-index: 1; grid-column: 2; grid-row: 1; margin: 0; padding-right: clamp(16px, 4vw, 72px);
-  display: grid; justify-items: center; gap: clamp(10px, 2vh, 22px);
-  font-family: var(--ancha); font-weight: 900; font-stretch: 125%; line-height: .9; color: #fff;
+  margin: 0; display: grid; justify-items: center; gap: 1.4vh; width: min(620px, 90vw);
+  font-family: var(--ancha); font-weight: 900; font-stretch: 125%; line-height: .9; color: var(--pintura);
 }
-.portada-lema { grid-row: 1; }
-.marca-futsal { font-size: clamp(40px, 6.4vw, 108px); }
-.marca-coach { font-size: clamp(22px, 3.8vw, 66px); }
-.marca-futsal, .marca-coach, .portada-lockup .marca-by { opacity: calc(1 - 1.4 * var(--s)); }
-.marca-futsal { transform: translateY(calc(var(--s) * -18vh)); }
-.marca-coach, .portada-lockup .marca-by { transform: translateY(calc(var(--s) * 18vh)); }
+.marca-futsal { font-size: clamp(42px, 11vw, 92px); }
+.marca-coach { font-size: clamp(26px, 7.4vw, 64px); }
+.marca-futsal, .marca-coach, .portada-lockup .marca-by { opacity: calc(1 - var(--fuera)); will-change: transform, opacity; }
+.marca-futsal { transform: translateY(calc(var(--fuera) * -50px)); }
+.marca-coach, .portada-lockup .marca-by { transform: translateY(calc(var(--fuera) * 50px)); }
 .marca-by {
-  justify-self: end; margin-top: calc(-1 * clamp(8px, 1.2vw, 16px));
-  font: 400 clamp(14px, 1.5vw, 24px)/1 var(--texto); font-stretch: 100%; text-transform: none; letter-spacing: .01em;
+  justify-self: end; margin-top: -.6vh;
+  font: 400 clamp(15px, 3.6vw, 24px)/1 var(--texto); font-stretch: 100%; text-transform: none; letter-spacing: .01em;
 }
 .pizarra-viva {
-  --h0: clamp(96px, 15vh, 156px); --h1: min(80vh, 54vw);
-  display: block; height: calc(var(--h0) + (var(--h1) - var(--h0)) * var(--s)); width: auto; aspect-ratio: 100 / 130;
-  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, .6));
+  display: block; height: clamp(120px, 24vh, 230px); width: auto; aspect-ratio: 100 / 130; overflow: visible;
+  transform-origin: 50% 50%; will-change: transform, opacity;
+  transform: translateY(calc(var(--sube) * -14vh)) scale(calc(1 + var(--zoom) * var(--acerca) - .3 * var(--desv)));
+  opacity: calc(1 - .9 * var(--desv));
 }
-/* Móvil en vertical: el duelo arriba, la marca abajo; el lema ocupa el sitio de la foto */
-@media (max-aspect-ratio: 1/1) {
-  .portada-fija { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; padding-bottom: 12vh; }
-  .portada-img { object-position: 28% 50%; height: 64%; }
-  .portada-sombra {
-    background: linear-gradient(rgba(0, 0, 0, .35), rgba(0, 0, 0, .3) 30%, rgba(0, 0, 0, .7) 52%, #000 64%);
-  }
-  .portada-lema { grid-column: 1; grid-row: 1; align-self: center; padding: 0 24px; font-size: min(11vw, 7vh); }
-  .portada-lockup { grid-column: 1; grid-row: 2; padding: 0 24px; }
-  .marca-futsal { font-size: clamp(40px, 13vw, 90px); }
-  .marca-coach { font-size: clamp(22px, 7.6vw, 52px); }
-  .pizarra-viva { --h1: min(46vh, 86vw); }
+/* Las líneas de la pista se trazan al abrir; las fichas aparecen después */
+.pv-linea { stroke-dasharray: 1; stroke-dashoffset: 1; animation: trazar 1.3s cubic-bezier(.6, .05, .3, 1) forwards; }
+@keyframes trazar { to { stroke-dashoffset: 0; } }
+.pv-fichas { opacity: 0; animation: aparecer .5s 1.1s ease-out forwards; }
+@keyframes aparecer { to { opacity: 1; } }
+.portada-lema {
+  position: absolute; left: 0; right: 0; top: 67%; margin: 0; padding: 0 16px;
+  display: grid; justify-items: center; text-align: center; pointer-events: none;
+  font-family: var(--ancha); font-weight: 900; font-stretch: 125%; text-transform: uppercase;
+  font-size: clamp(34px, 9.5vw, 76px); line-height: .95; letter-spacing: -.01em; color: var(--pintura);
+  opacity: calc(var(--entra) * (1 - var(--sale)));
+  transform: translateY(calc(24px * (1 - var(--entra)) - 30px * var(--sale))) scale(calc(.94 + .06 * var(--entra)));
+  will-change: transform, opacity;
 }
+.portada-lema .rojo { color: var(--marcador); }
 .portada-baja {
-  position: absolute; z-index: 1; left: 50%; bottom: 26px; transform: translateX(-50%);
-  display: grid; justify-items: center; gap: 2px; color: #fff; text-decoration: none;
-  font: 600 14px var(--estrecha); letter-spacing: .04em; opacity: calc(.85 - 8 * var(--p));
+  position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: grid; justify-items: center; gap: 6px; color: var(--pintura-2); text-decoration: none;
+  font: 800 12px var(--texto); letter-spacing: .2em; text-transform: uppercase;
+  opacity: calc(1 - var(--fuera) * 3);
 }
-.portada-baja svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 2; animation: baja 1.6s ease-in-out infinite; }
-@keyframes baja { 50% { transform: translateY(6px); } }
+.portada-baja i { width: 14px; height: 14px; border-right: 3px solid var(--marcador); border-bottom: 3px solid var(--marcador); transform: rotate(45deg); animation: rebote 1.6s ease-in-out infinite; }
+@keyframes rebote { 50% { translate: 0 8px; } }
+.portada-saltar {
+  position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px;
+  font: 700 14px var(--texto); color: var(--pintura); text-decoration: none;
+  border: 1.5px solid rgba(0, 0, 0, .25); border-radius: 99px; padding: 6px 14px;
+  opacity: calc(1 - var(--sale));
+}
+.portada-saltar:hover { border-color: var(--pintura); }
 .equipos-cuerpo { padding-top: 36px; }
+@media (max-width: 600px) { .portada { --zoom: .8; } }
+/* Sin animaciones: todo visible y quieto */
 @media (prefers-reduced-motion: reduce) {
-  .portada { height: 100vh; height: 100svh; }
-  .portada-baja svg { animation: none; }
+  .portada { height: auto; }
+  .portada-fija { position: static; height: auto; padding: 48px 0 30px; gap: 22px; }
+  .portada-lema { position: static; opacity: 1; transform: none; font-size: clamp(26px, 7vw, 44px); }
+  .portada-baja, .portada-saltar { display: none; }
+  .pv-linea { animation: none; stroke-dashoffset: 0; }
+  .pv-fichas { animation: none; opacity: 1; }
 }
 .equipos-cuerpo h2 { border-top: 2px solid var(--pintura); font: 800 22px var(--texto); }
 .entidad-t { color: var(--pintura); font: 700 15px var(--estrecha); text-transform: none; letter-spacing: 0; display: flex; align-items: center; gap: 10px; }

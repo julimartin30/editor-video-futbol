@@ -1,6 +1,7 @@
-// Portada: el pabellón en penumbra con el título. Al deslizar, la pizarra del
-// logotipo crece y sus fichas juegan la jugada dibujada (conducción, desmarque
-// y pase); después la portada queda atrás y aparece «Elige equipo».
+// Portada: el logotipo sobre fondo hueso. Al deslizar se apartan las letras,
+// la pizarra se acerca y sus fichas juegan la jugada dibujada (conducción,
+// desmarque y pase), aparece el lema «ALL TOGETHER» y, al seguir, la portada
+// queda atrás y aparece «Elige equipo».
 const portada = document.getElementById('portada');
 const svg = document.getElementById('pizarra-viva');
 const NS = 'http://www.w3.org/2000/svg';
@@ -78,18 +79,17 @@ function jugar(t) {
 }
 
 const reducido = matchMedia('(prefers-reduced-motion: reduce)');
+const TRAMOS = { fuera: [0.04, 0.3], acerca: [0.04, 0.36], sube: [0.24, 0.5], entra: [0.3, 0.5], sale: [0.7, 0.9], desv: [0.74, 0.98] };
 let pendiente = false;
 function pintar() {
   pendiente = false;
   if (!portada.offsetParent) return; // la pantalla de equipos no está visible
-  if (reducido.matches) { portada.style.setProperty('--p', 0); portada.style.setProperty('--s', 0); return jugar(1); }
+  if (reducido.matches) { for (const k in TRAMOS) portada.style.removeProperty(`--${k}`); return jugar(1); }
   const recorrido = portada.offsetHeight - innerHeight;
   const p = recorrido > 0 ? lim(-portada.getBoundingClientRect().top / recorrido) : 0;
-  // 0 → 0,3: se apartan las letras y crece la pizarra; 0,3 → 0,85: la jugada
-  const s = suave(lim((p - 0.03) / 0.27));
-  portada.style.setProperty('--p', p.toFixed(4));
-  portada.style.setProperty('--s', s.toFixed(4));
-  jugar(lim((p - 0.3) / 0.55));
+  for (const [k, [a, b]] of Object.entries(TRAMOS)) portada.style.setProperty(`--${k}`, lim((p - a) / (b - a)).toFixed(4));
+  // La jugada se juega mientras el lema está en pantalla
+  jugar(lim((p - 0.3) / 0.42));
 }
 const pedir = () => { if (!pendiente) { pendiente = true; requestAnimationFrame(pintar); } };
 addEventListener('scroll', pedir, { passive: true });

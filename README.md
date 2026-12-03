@@ -10,7 +10,7 @@ Funciona entera en el navegador. No hay servidor ni cuentas, y **los vídeos no 
 
 Imagen de marca **Futsal Coachdrawer**: fondo hueso, tinta negra y rojo de pista; rotulación Archivo extendida y negra para la marca y los títulos, Archivo y Archivo Narrow para el resto (`css/marca.css`).
 
-**Portada**: formato horizontal. Al abrir la app se ve la foto del duelo por el balón (`img/portada.jpg`) ensombrecida, con los jugadores a la izquierda y el logotipo a la derecha. Al deslizar, la foto se funde a negro y da paso al lema «ALL TOGETHER», mientras la pizarra del logotipo crece a la derecha y sus fichas juegan la jugada (`js/portada.js`); al seguir, la portada queda atrás y aparece «Elige equipo». En móvil vertical, la foto va arriba y la marca abajo. Con «reducir movimiento» activado, la portada se muestra quieta.
+**Portada** (al estilo de la intro de TRACKME Fitness): el logotipo en negro sobre fondo hueso; al abrir se trazan las líneas de la pista de la pizarra. Al deslizar, las letras se apartan, la pizarra se acerca y sus fichas juegan la jugada (`js/portada.js`), aparece el lema «ALL TOGETHER» y, al seguir, «Elige equipo». Arriba a la derecha, «Ir a equipos» salta la portada. Con «reducir movimiento» activado, todo se muestra quieto.
 
 **Importar calendario de competición**: en Calendario, «Importar calendario» lee el PDF de calendario de la federación (`js/calendario-pdf.js`, con pdf.js en `lib/pdfjs/`). Detecta la competición y los equipos, propone el que más se parece al equipo actual y añade sus partidos con jornada, rival, local/visitante y la hora elegida. Los partidos que ya están (misma fecha y rival) no se duplican.
 
