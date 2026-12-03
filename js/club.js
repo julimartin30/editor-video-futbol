@@ -1,14 +1,15 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen } from './almacen.js?v=2026-12-03.11';
-import { $, $$, esc, uid } from './util.js?v=2026-12-03.11';
+import { almacen } from './almacen.js?v=2026-12-03.12';
+import { $, $$, esc, uid } from './util.js?v=2026-12-03.12';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad,
-} from './ui.js?v=2026-12-03.11';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.11';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.11';
+} from './ui.js?v=2026-12-03.12';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.12';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.12';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-03.12';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -282,6 +283,7 @@ function htmlCalendario() {
         <button type="button" class="btn icono" data-cal="1" title="Mes siguiente">›</button>
       </div>
       <span class="espacio"></span>
+      <button type="button" class="btn" data-importar-cal>Importar calendario</button>
       <div class="leyenda">${Object.values(TIPOS_EV).map((t) => `<span style="--c:${t.color}">${t.nombre}</span>`).join('')}</div>
     </header>
     <div class="cal" style="--filas:${lunes.length}">
@@ -1184,12 +1186,95 @@ function htmlEvento(w, esNuevo, sel) {
 }
 
 // ---------------------------------------------------------------------------
+// Importar el calendario de competición (PDF de la federación)
+// ---------------------------------------------------------------------------
+function abrirImportarCal() {
+  const caja = abrirModal(`
+    <form class="form-modal imp-cal" id="f-imp">
+      <h3>Importar calendario de competición</h3>
+      <p class="muted">Sube el PDF del calendario de la federación. Se añaden al calendario de <b>${esc(E.nombre)}</b> los partidos del equipo que elijas.</p>
+      <label class="btn imp-archivo">Elegir PDF<input type="file" accept="application/pdf,.pdf" data-pdf hidden></label>
+      <div id="imp-res"></div>
+      <div class="fila sep">
+        <span class="espacio"></span>
+        <button type="button" class="btn" data-x>Cancelar</button>
+        <button class="btn prim" disabled>Importar</button>
+      </div>
+    </form>`);
+  const f = caja.querySelector('form');
+  const res = caja.querySelector('#imp-res');
+  const btn = f.querySelector('.btn.prim');
+  let datos = null;
+  caja.querySelector('[data-x]').onclick = cerrarModal;
+
+  const existe = (p, rival) => eventos.some((ev) => ev.equipoId === E.id && ev.tipo === 'partido' && ev.fecha === p.fecha && claveNombre(ev.rival) === claveNombre(rival));
+  const propios = () => {
+    const eq = f.querySelector('[name=eq]').value;
+    return datos.partidos.filter((p) => p.local === eq || p.visitante === eq).map((p) => {
+      const local = p.local === eq, rival = local ? p.visitante : p.local;
+      return { ...p, rival, condicion: local ? 'local' : 'visitante', ya: existe(p, rival) };
+    });
+  };
+  const pintarLista = () => {
+    const ps = propios(), nuevos = ps.filter((p) => !p.ya).length;
+    caja.querySelector('#imp-lista').innerHTML = ps.length ? ps.map((p) => `
+      <li class="${p.ya ? 'ya' : ''}"><b>J${p.jornada}</b><span>${fechaCorta(p.fecha)}</span>
+        <span class="imp-cond">${p.condicion === 'local' ? 'vs' : 'en'}</span><span class="imp-rival">${esc(p.rival)}</span>${p.ya ? '<em>Ya está</em>' : ''}</li>`).join('')
+      : '<li class="muted">Este equipo no tiene partidos en el documento.</li>';
+    btn.disabled = !nuevos;
+    btn.textContent = nuevos ? `Importar ${nuevos} partido${nuevos === 1 ? '' : 's'}` : 'Importar';
+  };
+
+  f.querySelector('[data-pdf]').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    res.innerHTML = '<p class="muted">Leyendo el calendario…</p>';
+    try { datos = await leerCalendarioPdf(file); } catch (err) { console.warn(err); datos = null; }
+    if (!datos?.partidos.length) { btn.disabled = true; res.innerHTML = '<p class="imp-error">No se han encontrado jornadas en este PDF. Comprueba que es el calendario de la federación («Jornada 1 - (dd-mm-aaaa)»).</p>'; return; }
+    const sug = equipoParecido(E.nombre + ' ' + (E.entidad || ''), datos.equipos.length ? datos.equipos : [...new Set(datos.partidos.flatMap((p) => [p.local, p.visitante]))]);
+    const lista = datos.equipos.length ? datos.equipos : [...new Set(datos.partidos.flatMap((p) => [p.local, p.visitante]))];
+    res.innerHTML = `
+      <div class="rejilla-2">
+        <label class="campo"><span>Tu equipo en el documento</span><select name="eq">${[...lista].sort((a, b) => a.localeCompare(b, 'es')).map((x) => `<option ${x === sug ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+        <label class="campo"><span>Hora de los partidos</span><input type="time" name="hora" value="${TIPOS_EV.partido.hora}"></label>
+      </div>
+      <label class="campo"><span>Competición</span><input name="competicion" value="${esc(datos.competicion)}" maxlength="80"></label>
+      <p class="muted imp-nota">El documento solo trae la fecha de cada jornada: la hora y el pabellón se cambian después en cada partido.</p>
+      <ul class="imp-lista" id="imp-lista"></ul>`;
+    f.querySelector('[name=eq]').addEventListener('change', pintarLista);
+    pintarLista();
+  });
+
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!datos) return;
+    const hora = f.querySelector('[name=hora]').value || TIPOS_EV.partido.hora;
+    const competicion = f.querySelector('[name=competicion]').value.trim();
+    const nuevos = propios().filter((p) => !p.ya);
+    for (const p of nuevos) {
+      const ev = nuevoEvento('partido', p.fecha);
+      Object.assign(ev, { hora, rival: p.rival, condicion: p.condicion, competicion, jornada: String(p.jornada) });
+      completarConv(ev);
+      ev.conv.citacion = citacionPorDefecto(ev);
+      await almacen.poner('eventos', ev);
+      eventos.push(ev);
+    }
+    cerrarModal();
+    const primero = nuevos.map((p) => p.fecha).sort()[0];
+    if (primero) { const d = deIso(primero); mes = { y: d.getFullYear(), m: d.getMonth() }; }
+    pintarVista();
+    aviso(`${nuevos.length} partido${nuevos.length === 1 ? '' : 's'} añadido${nuevos.length === 1 ? '' : 's'} al calendario`, '#000');
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Interacción en las vistas
 // ---------------------------------------------------------------------------
 vistaEl.addEventListener('click', (e) => {
   const t = e.target;
   const b = t.closest('button, [data-fecha]');
   if (!b) return;
+  if (b.hasAttribute('data-importar-cal')) return abrirImportarCal();
   if (b.dataset.cal) {
     if (b.dataset.cal === 'hoy') mes = { y: new Date().getFullYear(), m: new Date().getMonth() };
     else { const d = new Date(mes.y, mes.m + +b.dataset.cal, 1); mes = { y: d.getFullYear(), m: d.getMonth() }; }

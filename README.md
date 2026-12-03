@@ -12,6 +12,8 @@ Imagen de marca **Futsal Coachdrawer**: fondo hueso, tinta negra y rojo de pista
 
 **Portada**: formato horizontal. Al abrir la app se ve la foto del duelo por el balón (`img/portada.jpg`) ensombrecida, con los jugadores a la izquierda y el logotipo a la derecha. Al deslizar, la foto se funde a negro y da paso al lema «ALL TOGETHER», mientras la pizarra del logotipo crece a la derecha y sus fichas juegan la jugada (`js/portada.js`); al seguir, la portada queda atrás y aparece «Elige equipo». En móvil vertical, la foto va arriba y la marca abajo. Con «reducir movimiento» activado, la portada se muestra quieta.
 
+**Importar calendario de competición**: en Calendario, «Importar calendario» lee el PDF de calendario de la federación (`js/calendario-pdf.js`, con pdf.js en `lib/pdfjs/`). Detecta la competición y los equipos, propone el que más se parece al equipo actual y añade sus partidos con jornada, rival, local/visitante y la hora elegida. Los partidos que ya están (misma fecha y rival) no se duplican.
+
 ## Cómo se organiza
 1. **Elige equipo.** La primera pantalla muestra tus equipos (escudo, nombre y categoría), agrupados por **entidad** (club), cada uno con el **escudo de su entidad**. Con «Nuevo equipo» das de alta otro; con ✎ cambias su nombre, categoría, temporada, entidad, escudo de la entidad (se sube una vez y lo usan todos sus equipos), abreviatura o color. Los equipos de la misma entidad comparten jugadores: se pueden añadir a las convocatorias y a los cortes del análisis de vídeo («＋ Otro» junto a los jugadores del corte).
 1. **Elige equipo.** La primera pantalla muestra tus equipos (escudo, nombre y categoría). Con «Nuevo equipo» das de alta otro; con ✎ cambias su nombre, categoría, temporada o color.

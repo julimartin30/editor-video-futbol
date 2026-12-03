@@ -493,3 +493,17 @@ a.btn { text-decoration: none; }
 .jug-card { position: relative; }
 .ed-jug-cab { flex-wrap: wrap; row-gap: 4px; }
 .sel-inv { max-width: 96px; min-width: 0; font-size: 13px; padding: 3px 6px; }
+
+/* ---------- Importar calendario de competición ---------- */
+.imp-cal { width: min(640px, 100%); }
+.imp-archivo { display: inline-flex; margin: 4px 0 10px; }
+.imp-nota { font-size: 13px; margin: 2px 0 8px; }
+.imp-error { color: var(--peligro); font-weight: 600; }
+.imp-lista { list-style: none; margin: 0; padding: 0; max-height: 38vh; overflow: auto; border: 2px solid var(--pintura); border-radius: var(--radio); background: var(--pista-media); }
+.imp-lista li { display: grid; grid-template-columns: 40px 64px 22px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 10px; border-bottom: 1px solid var(--raya); font-size: 14px; }
+.imp-lista li:last-child { border-bottom: 0; }
+.imp-lista b { font-weight: 800; }
+.imp-cond { color: var(--pintura-3); font-family: var(--estrecha); }
+.imp-rival { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-lista li.ya { color: var(--pintura-3); }
+.imp-lista em { font: 600 12px var(--estrecha); font-style: normal; }
