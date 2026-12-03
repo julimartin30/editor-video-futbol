@@ -507,3 +507,53 @@ a.btn { text-decoration: none; }
 .imp-rival { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imp-lista li.ya { color: var(--pintura-3); }
 .imp-lista em { font: 600 12px var(--estrecha); font-style: normal; }
+
+/* ---------- Pasarela de acceso y cuentas ---------- */
+.acceso { max-width: 420px; display: grid; gap: 4px; }
+.acceso-intro { margin: 0 0 8px; color: var(--pintura-2); }
+.acceso .campo { margin: 6px 0; }
+.clave-caja { display: flex; gap: 8px; align-items: center; }
+.clave-caja input { flex: 1; min-width: 0; }
+.acceso-entrar { justify-self: start; min-width: 160px; margin-top: 8px; }
+.acceso-error { color: var(--peligro); font-weight: 600; margin: 4px 0; }
+.acceso-pie { font-size: 14px; margin-top: 10px; }
+.cuenta-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; padding: 10px 12px; background: var(--pista-media); border: 2px solid var(--pintura); border-radius: var(--radio); }
+.cuenta-quien { display: grid; line-height: 1.2; }
+.cuenta-quien small { color: var(--pintura-3); font-size: 13px; }
+.admin h4, .admin-nuevo h4 { margin: 16px 0 6px; }
+.admin-tabs { display: inline-flex; margin: 4px 0 6px; }
+.admin-alta { display: grid; grid-template-columns: 1.4fr 1fr 1fr .9fr; gap: 0 10px; }
+.admin-alta .campo { margin: 6px 0; min-width: 0; }
+.admin-tabla { border: 2px solid var(--pintura); border-radius: var(--radio); background: var(--pista-media); max-height: 46vh; overflow: auto; }
+.admin-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--raya); }
+.admin-fila:last-child { border-bottom: 0; }
+.admin-fila select { width: auto; margin: 0; }
+.admin-fila .check { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.admin-fila.inactivo .admin-nombre { opacity: .5; }
+.admin-nombre { display: grid; line-height: 1.2; min-width: 0; }
+.admin-nombre small { color: var(--pintura-3); font-size: 13px; }
+.admin-eq { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; }
+.admin-miembros { font-size: 14px; color: var(--pintura-2); }
+.admin-acceso { padding: 8px 12px 12px; background: var(--pista-clara); border-bottom: 1px solid var(--raya); }
+.admin-nota { font-size: 13px; margin-top: 8px; }
+.credenciales { margin: 10px 0; padding: 10px 12px; border: 2px solid var(--pintura); border-radius: var(--radio); background: var(--pista-clara); }
+.credenciales pre { white-space: pre-wrap; font: 14px/1.45 var(--texto); margin: 6px 0; background: #fff; padding: 8px 10px; border-radius: var(--radio); }
+.compartir { display: grid; gap: 8px; }
+.compartir-lista { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-ent { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border: 1.5px solid var(--pintura); border-radius: 99px; background: var(--pista-media); font-size: 14px; font-weight: 600; }
+.chip-ent small { color: var(--pintura-3); font-weight: 400; }
+.chip-ent button { border: 0; background: none; cursor: pointer; font-size: 13px; padding: 2px 4px; color: var(--pintura-2); }
+.chip-ent button:hover { color: var(--peligro); }
+.compartir select { width: auto; max-width: 100%; }
+@media (max-width: 700px) {
+  .admin-alta { grid-template-columns: 1fr 1fr; }
+  .admin-fila, .admin-eq { grid-template-columns: minmax(0, 1fr) auto; }
+  .admin-eq .admin-miembros { grid-column: 1 / -1; grid-row: 2; }
+}
+.cuenta-barra.sin-cuenta { background: transparent; border-style: dashed; color: var(--pintura-2); font-size: 14px; }
+.estado-sync { font: 600 13px var(--estrecha); color: var(--pintura-3); }
+.estado-sync[data-estado=pendiente] { color: var(--peligro); }
+.compartir-add { display: flex; gap: 8px; flex-wrap: wrap; }
+.compartir-add input { flex: 1; min-width: 160px; margin: 0; }
+.activar .pasos { margin: 4px 0 8px; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.activar code { font-size: 13px; }

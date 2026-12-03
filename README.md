@@ -14,6 +14,31 @@ Imagen de marca **Futsal Coachdrawer**: fondo hueso, tinta negra y rojo de pista
 
 **Importar calendario de competición**: en Calendario, «Importar calendario» lee el PDF de calendario de la federación (`js/calendario-pdf.js`, con pdf.js en `lib/pdfjs/`). Detecta la competición y los equipos, propone el que más se parece al equipo actual y añade sus partidos con jornada, rival, local/visitante y la hora elegida. Los partidos que ya están (misma fecha y rival) no se duplican.
 
+## Acceso de entrenadores (como en TRACKME Fitness)
+
+Sin servidor ni base de datos: los datos se guardan **cifrados** en este repositorio, en la rama `datos` (aparte del código, para que guardar no vuelva a publicar la web).
+
+**Activarlo (una vez, el administrador):**
+1. Abre la app en su dirección de GitHub Pages. En «Elige equipo», pulsa **Activar acceso de entrenadores**.
+2. Elige tu nombre, usuario y contraseña de administrador. La contraseña cifra los datos: si la olvidas, no se pueden recuperar.
+3. Crea una clave de GitHub: tu foto → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Elige solo este repositorio y el permiso **Contents: Read and write**. Pégala en el formulario.
+4. Si el dispositivo ya tenía equipos, la app ofrece subirlos a tu cuenta.
+
+**Uso:**
+- **Administración → Entrenadores**: da de alta a cada entrenador con usuario y contraseña, y envíale los datos con «Copiar» o «WhatsApp». Desde ahí también le das una contraseña nueva si la olvida, o lo desactivas.
+- **Compartir un equipo**: en «Editar equipo → Entrenadores con acceso», escribe el usuario del otro entrenador y pulsa «Dar acceso». Todos los entrenadores con acceso pueden editar el equipo. Al quitar a alguien, el equipo cambia de clave y deja de verlo.
+- El administrador ve todos los equipos (**Administración → Equipos**) y gestiona sus accesos.
+- Cada uno entra desde cualquier dispositivo con su usuario. Los cambios se envían agrupados a los pocos segundos; sin conexión, quedan pendientes y se envían al volver.
+- Los **vídeos** y las miniaturas de los cortes se quedan en cada dispositivo. Se comparten los cortes, etiquetas y notas.
+- Cuando la clave de GitHub caduque, crea otra y pégala en **Administración → Clave de GitHub**: se actualiza para todos.
+
+**Seguridad:**
+- Cada usuario tiene su fichero cifrado (AES-256-GCM) que solo se abre con su contraseña (PBKDF2-SHA256).
+- Cada equipo tiene su propio fichero cifrado con su propia clave. Esa clave se reparte a cada entrenador con acceso cifrada con su clave pública (ECDH), así que nadie sin acceso puede leerlo.
+- La clave de GitHub viaja cifrada dentro del fichero de cada entrenador, porque su app la necesita para guardar. Alguien con usuario y conocimientos técnicos podría extraerla. Solo da acceso a este repositorio, y el historial de Git permite deshacer cualquier cambio. Si sospechas que se ha filtrado, bórrala en GitHub y pon otra en Administración.
+
+Ficheros: `js/cripto.js` (cifrado), `js/github.js` (API de contenidos de GitHub), `js/cuentas.js` (usuarios, equipos, buzón para compartir, cola de cambios), `js/acceso.js` (pantallas de acceso y administración).
+
 ## Cómo se organiza
 1. **Elige equipo.** La primera pantalla muestra tus equipos (escudo, nombre y categoría), agrupados por **entidad** (club), cada uno con el **escudo de su entidad**. Con «Nuevo equipo» das de alta otro; con ✎ cambias su nombre, categoría, temporada, entidad, escudo de la entidad (se sube una vez y lo usan todos sus equipos), abreviatura o color. Los equipos de la misma entidad comparten jugadores: se pueden añadir a las convocatorias y a los cortes del análisis de vídeo («＋ Otro» junto a los jugadores del corte).
 1. **Elige equipo.** La primera pantalla muestra tus equipos (escudo, nombre y categoría). Con «Nuevo equipo» das de alta otro; con ✎ cambias su nombre, categoría, temporada o color.

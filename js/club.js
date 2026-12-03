@@ -1,15 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen } from './almacen.js?v=2026-12-03.13';
-import { $, $$, esc, uid } from './util.js?v=2026-12-03.13';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-03.14';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-03.14';
+import { deducir as repoGitHub } from './github.js?v=2026-12-03.14';
+import { $, $$, esc, uid } from './util.js?v=2026-12-03.14';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad,
-} from './ui.js?v=2026-12-03.13';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.13';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.13';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-03.13';
+} from './ui.js?v=2026-12-03.14';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.14';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.14';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-03.14';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -102,9 +104,10 @@ async function ruta() {
 window.addEventListener('hashchange', ruta);
 
 async function cargarEquipo(eq) {
+  if (nube.sesion) { await nube.refrescarEquipo(eq.id); nube.presentarme(eq.id); }
   E = eq;
   E.jugadores ||= [];
-  const [evs, ejs, sems] = await Promise.all(['eventos', 'ejercicios', 'semanas'].map((t) => almacen.todos(t)));
+  const [evs, ejs, sems] = await Promise.all(['eventos', 'ejercicios', 'semanas'].map((t) => almacen.todos(t, eq.id)));
   eventos = evs.filter((x) => x.equipoId === eq.id);
   ejercicios = ejs.filter((x) => x.equipoId === eq.id).map(completarEjercicio);
   semanas = new Map(sems.filter((x) => x.equipoId === eq.id).map((x) => [x.lunes, x]));
@@ -121,6 +124,8 @@ function mostrarEquipos() {
   $('#club').hidden = true;
   $('#equipos').hidden = false;
   document.title = 'Futsal Coachdrawer';
+  $('#cuenta').innerHTML = nube.sesion ? htmlCuenta() : repoGitHub() ? '<div class="cuenta-barra sin-cuenta"><span>Trabajas sin usuario: los datos están solo en este dispositivo.</span><span class="espacio"></span><button type="button" class="btn peq" data-cuenta="activar">Activar acceso de entrenadores</button></div>' : '';
+  $('#elige-t').textContent = 'Elige equipo';
   const tarjeta = (eq) => `
     <div class="equipo-card" style="--c:${esc(eq.color)}">
       <a href="#/${eq.id}/calendario" class="eq-abrir">${escudo(eq)}<b>${esc(eq.nombre)}</b>${eq.categoria ? `<small>${esc(eq.categoria)}</small>` : ''}</a>
@@ -141,6 +146,17 @@ function mostrarEquipos() {
   if (volviendo) requestAnimationFrame(() => $('#elige').scrollIntoView());
   else if (!$('#equipos').dataset.visto) scrollTo(0, 0);
   $('#equipos').dataset.visto = '1';
+}
+
+$('#cuenta').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cuenta]');
+  if (b?.dataset.cuenta === 'activar') return abrirActivacion(async () => { equipos = []; await cargarDatos(); await subirDatosLocales(true); mostrarEquipos(); });
+  if (b) accionCuenta(b.dataset.cuenta, alCambiarAccesos);
+});
+// El administrador cambia accesos desde su panel: se recargan los equipos visibles
+async function alCambiarAccesos() {
+  equipos = await almacen.todos('equipos');
+  if (!E) mostrarEquipos();
 }
 
 $('#lista-equipos').addEventListener('click', (e) => {
@@ -167,6 +183,7 @@ function abrirEquipo(eq) {
           <button type="button" class="btn peq" data-quitar-escudo>Quitar</button></div>
         <small class="muted">Lo comparten todos los equipos de la misma entidad.</small></div>
       <label class="campo"><span>Abreviatura en convocatorias</span><input name="abrev" value="${esc(w.abrev || '')}" maxlength="8" placeholder="${esc(inicialesEq(w.nombre || 'Equipo'))}"></label>
+      ${nube.sesion && eq ? '<div class="campo"><span>Entrenadores con acceso</span><div id="eq-compartir" class="compartir"></div><small class="muted">Todos los que tienen acceso pueden ver y editar el equipo.</small></div>' : ''}
       <div class="campo"><span>Color</span><div class="colores">${COLORES_EQ.map((c) => `<label class="color-op" style="--c:${c}"><input type="radio" name="color" value="${c}" ${c === w.color ? 'checked' : ''}><span></span></label>`).join('')}
         <input type="color" name="color-libre" value="${esc(w.color)}" title="Otro color"></div></div>
       <div class="fila sep">
@@ -187,6 +204,7 @@ function abrirEquipo(eq) {
     f.querySelector('[data-quitar-escudo]').hidden = !l;
   };
   pintarEscudo();
+  if (nube.sesion && eq) pintarCompartir(caja.querySelector('#eq-compartir'), eq.id);
   f.querySelector('[name=entidad]').addEventListener('input', pintarEscudo);
   f.querySelector('[data-escudo]').addEventListener('change', async (e) => {
     const file = e.target.files[0];
@@ -200,9 +218,9 @@ function abrirEquipo(eq) {
   caja.querySelector('[data-borrar]')?.addEventListener('click', async () => {
     if (!confirm(`¿Borrar «${eq.nombre}» con su calendario, semanas, ejercicios y plantilla? Los análisis de vídeo también se borran.`)) return;
     for (const t of ['eventos', 'ejercicios', 'semanas']) {
-      for (const x of (await almacen.todos(t)).filter((x) => x.equipoId === eq.id)) await almacen.quitar(t, x.id);
+      for (const x of (await almacen.todos(t, eq.id)).filter((x) => x.equipoId === eq.id)) await almacen.quitar(t, x.id);
     }
-    for (const p of (await almacen.lista()).filter((p) => p.equipoId === eq.id)) await almacen.borrar(p.id);
+    for (const p of (await almacen.lista(eq.id)).filter((p) => p.equipoId === eq.id)) await almacen.borrar(p.id);
     await almacen.quitar('equipos', eq.id);
     equipos = equipos.filter((x) => x.id !== eq.id);
     cerrarModal();
@@ -1333,14 +1351,54 @@ async function migrar() {
   for (const p of ps) if (!p.equipoId) { p.equipoId = eq.id; await almacen.guardar(p); }
 }
 
+nube.alFallarGuardado((e) => aviso('No se pudo guardar en la nube: ' + nube.mensajeError(e), '#c00000'));
+
+async function cargarDatos() {
+  equipos = await almacen.todos('equipos');
+  logos = (await almacen.leerAjuste('logosEntidad').catch(() => null)) || {};
+  if (!nube.sesion && !equipos.length) await migrar();
+}
+
+/** Copia a la cuenta lo guardado en el dispositivo antes de tener usuario. */
+async function subirDatosLocales(siempre = false) {
+  const eqs = await almacenLocal.todos('equipos').catch(() => []);
+  const marca = 'subido-' + nube.sesion.usuario;
+  if (!eqs.length || (!siempre && (await almacenLocal.leerAjuste(marca).catch(() => null)))) return;
+  const ya = new Set(equipos.map((x) => x.id));
+  const nuevos = eqs.filter((x) => !ya.has(x.id));
+  if (!nuevos.length) return;
+  const subir = async () => {
+    const ids = new Set(nuevos.map((x) => x.id));
+    for (const eq of nuevos) await almacen.poner('equipos', eq);
+    for (const t of ['eventos', 'ejercicios', 'semanas']) {
+      for (const x of await almacenLocal.todos(t)) if (ids.has(x.equipoId)) await almacen.poner(t, x);
+    }
+    for (const p of await almacenLocal.lista()) if (ids.has(p.equipoId)) await almacen.guardar(p);
+    const lgs = (await almacenLocal.leerAjuste('logosEntidad').catch(() => null)) || {};
+    if (Object.keys(lgs).length) { logos = { ...lgs, ...logos }; await almacen.guardarAjuste('logosEntidad', logos); }
+    equipos.push(...nuevos);
+  };
+  await ofrecerSubida(nuevos.length, subir);
+  await almacenLocal.guardarAjuste(marca, Date.now());
+}
+
 (async () => {
   try {
-    equipos = await almacen.todos('equipos');
-    logos = (await almacen.leerAjuste('logosEntidad').catch(() => null)) || {};
-    if (!equipos.length) await migrar();
+    let s = null;
+    try { s = await nube.sesionGuardada(); } catch (x) { aviso(nube.mensajeError(x), '#c00000'); }
+    if (!s && (await nube.accesoActivado())) {
+      // Pasarela de acceso: portada y, debajo, el formulario para entrar
+      $('#equipos').hidden = false;
+      $('#elige-t').textContent = 'Acceso entrenadores';
+      $('.portada-saltar').textContent = 'Ir al acceso ↓';
+      await pedirAcceso($('#lista-equipos'));
+      $('.portada-saltar').textContent = 'Ir a equipos ↓';
+    }
+    await cargarDatos();
+    if (nube.sesion) await subirDatosLocales();
   } catch (e) {
     $('#equipos').hidden = false;
-    $('#lista-equipos').innerHTML = `<div class="vacio">No se puede guardar en este navegador (${esc(e.message)}). Prueba fuera del modo incógnito.</div>`;
+    $('#lista-equipos').innerHTML = `<div class="vacio">No se pueden cargar los datos (${esc(nube.mensajeError(e))}).</div>`;
     return;
   }
   ruta();
