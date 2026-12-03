@@ -1,14 +1,14 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen } from './almacen.js?v=2026-12-03.3';
-import { $, $$, esc, uid } from './util.js?v=2026-12-03.3';
+import { almacen } from './almacen.js?v=2026-12-03.4';
+import { $, $$, esc, uid } from './util.js?v=2026-12-03.4';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad,
-} from './ui.js?v=2026-12-03.3';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.3';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.3';
+} from './ui.js?v=2026-12-03.4';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.4';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.4';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -136,6 +136,7 @@ function abrirEquipo(eq) {
         <label class="campo"><span>Categoría</span><input name="categoria" value="${esc(w.categoria)}" maxlength="60"></label>
         <label class="campo"><span>Temporada</span><input name="temporada" value="${esc(w.temporada)}" maxlength="20"></label>
       </div>
+      <label class="campo"><span>Abreviatura en convocatorias</span><input name="abrev" value="${esc(w.abrev || '')}" maxlength="8" placeholder="${esc(inicialesEq(w.nombre || 'Equipo'))}"></label>
       <div class="campo"><span>Color</span><div class="colores">${COLORES_EQ.map((c) => `<label class="color-op" style="--c:${c}"><input type="radio" name="color" value="${c}" ${c === w.color ? 'checked' : ''}><span></span></label>`).join('')}
         <input type="color" name="color-libre" value="${esc(w.color)}" title="Otro color"></div></div>
       <div class="fila sep">
@@ -165,6 +166,7 @@ function abrirEquipo(eq) {
     w.nombre = d.get('nombre').trim() || 'Equipo';
     w.categoria = d.get('categoria').trim();
     w.temporada = d.get('temporada').trim();
+    w.abrev = (d.get('abrev') || '').trim();
     w.color = d.get('color') || d.get('color-libre');
     Object.assign(eq || w, w);
     const obj = eq || w;
@@ -652,8 +654,118 @@ function elegirTipo(fecha) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Convocatoria (entrenamientos y partidos) y su texto para WhatsApp
+// ---------------------------------------------------------------------------
+const TEXTO_CONV = {
+  entrenamiento: 'IMPRESCINDIBLE:\n\n- Ropa de entrenamiento.\n- Zapatillas de pista.\n- Botella de agua individual.',
+  partido: '👕 Ropa de paseo, dos equipaciones de juego completas y ropa de calentamiento.\n\n💳 *DNI obligatorio*',
+};
+const abrevEq = (eq) => eq.abrev || inicialesEq(eq.nombre);
+const citacionPorDefecto = (ev) => { const m = aMin(ev.hora); return m == null ? '' : aHora(Math.max(0, m - (ev.tipo === 'partido' ? 90 : 15))); };
+const horaCorta = (h) => (h || '').replace(/^0(\d)/, '$1');
+const tituloConvDefecto = (w) => (w.tipo === 'partido'
+  ? [w.jornada ? `Jornada ${w.jornada}` : '', w.competicion, E.nombre].filter(Boolean).join(' ')
+  : `Entrenamiento ${E.nombre}`);
+
+function completarConv(ev) {
+  if (ev.tipo !== 'partido' && ev.tipo !== 'entrenamiento') return;
+  if (ev.conv && ev.conv.tipo !== ev.tipo && !ev.conv.jugadores.length) delete ev.conv;
+  ev.conv ??= { tipo: ev.tipo, jugadores: [], citacion: citacionPorDefecto(ev), titulo: '', texto: E.textosConv?.[ev.tipo] ?? TEXTO_CONV[ev.tipo] };
+  ev.conv.tipo = ev.tipo;
+}
+
+/** Jugador convocado (del equipo o de otro equipo del club). */
+function jugConv(id) {
+  for (const eq of [E, ...equipos.filter((x) => x.id !== E.id)]) {
+    const j = eq.jugadores?.find((x) => x.id === id);
+    if (j) return { j, eq, fuera: eq.id !== E.id };
+  }
+  return null;
+}
+function convocados(w) {
+  return (w.conv?.jugadores || []).map(jugConv).filter(Boolean)
+    .sort((a, b) => a.fuera - b.fuera || ordenDorsal(a.j, b.j));
+}
+const esPortero = (x) => x.j.pos === 'Portero';
+
+function textoConvocatoria(w) {
+  const d = deIso(w.fecha);
+  const dia = DIAS[(d.getDay() + 6) % 7];
+  const nombre = (x) => (x.j.nombre || 'Sin nombre').trim() + (x.fuera ? ` (${abrevEq(x.eq)})` : '');
+  const l = convocados(w);
+  const por = l.filter(esPortero).map(nombre), campo = l.filter((x) => !esPortero(x)).map(nombre);
+  const c = w.conv, titulo = (c.titulo || '').trim() || tituloConvDefecto(w);
+  const L = [];
+  const bloque = (...xs) => { const ys = xs.filter(Boolean); if (ys.length) { if (L.length) L.push(''); L.push(...ys); } };
+  if (w.tipo === 'partido') {
+    const mesN = MESES[d.getMonth()];
+    bloque(`⚽ ${titulo}`);
+    bloque(`🗓 ${dia} ${d.getDate()} de ${mesN}`, w.rival && `🆚 ${w.rival}`, w.lugar && `🏟 ${w.lugar}`,
+      c.citacion && `⌚ Hora citación: ${horaCorta(c.citacion)}`, w.hora && `▶️ Hora inicio partido: ${horaCorta(w.hora)}`);
+    if (l.length) {
+      const pj = por.length > 1 ? `${por.slice(0, -1).join(', ')} y ${por.at(-1)}` : por[0];
+      bloque('⏬ Convocatoria:', pj && `🥅 ${pj}.`);
+      bloque(...campo);
+    }
+    if (c.texto?.trim()) { L.push(''); bloque(c.texto.trim()); }
+  } else {
+    const mesN = MESES[d.getMonth()];
+    bloque(titulo);
+    bloque(`🗓 ${dia}, ${d.getDate()} de ${mesN[0].toUpperCase() + mesN.slice(1)}`, w.lugar && `🏟️ Pabellón: ${w.lugar}`,
+      c.citacion && `⌚ Citación: ${c.citacion} h.`);
+    bloque(por.length && `🥅 ${por.join(' / ')}`);
+    bloque(...campo);
+    bloque(c.texto?.trim());
+  }
+  return L.join('\n');
+}
+
+function htmlConvEd(w, sel) {
+  const c = w.conv;
+  const propios = activos();
+  const fuera = convocados(w).filter((x) => x.fuera);
+  const otros = equipos.filter((eq) => eq.id !== E.id && eq.jugadores?.some((j) => !j.baja && !c.jugadores.includes(j.id)));
+  const tarjeta = (j, eq) => `<button type="button" class="jug-card${c.jugadores.includes(j.id) ? ' on' : ''}" data-conv-jug="${j.id}" aria-pressed="${c.jugadores.includes(j.id)}">
+      ${avatarJug(j)}<span class="jc-nombre">${esc(j.nombre || 'Sin nombre')}</span>${eq ? `<span class="jc-eq">${esc(abrevEq(eq))}</span>` : ''}</button>`;
+  return `<details class="conv-ed sec-barra" ${sel.conv ? 'open' : ''}>
+    <summary><h4>Convocatoria</h4><span class="cuenta" id="conv-n">${c.jugadores.length || ''}</span>
+      <span class="espacio"></span><button type="button" class="btn peq" data-acc="conv-texto">Texto para WhatsApp</button></summary>
+    <div class="rejilla-3">
+      <label class="campo"><span>Citación</span><input type="time" data-c="citacion" value="${esc(c.citacion)}"></label>
+      <label class="campo span-2"><span>Encabezado</span><input data-c="titulo" value="${esc(c.titulo)}" maxlength="120" placeholder="${esc(tituloConvDefecto(w))}"></label>
+    </div>
+    <div class="conv-cab"><span>Jugadores</span><span class="espacio"></span>
+      <button type="button" class="btn peq" data-acc="conv-todos">Todos</button>
+      <button type="button" class="btn peq" data-acc="conv-ninguno">Ninguno</button></div>
+    <div class="conv-jug" role="group" aria-label="Convocados">
+      ${propios.map((j) => tarjeta(j)).join('') || '<div class="vacio peq">Sin jugadores en la plantilla</div>'}
+      ${fuera.map((x) => tarjeta(x.j, x.eq)).join('')}
+    </div>
+    ${otros.length ? `<label class="campo conv-otro"><span>Jugador de otro equipo</span><select data-conv-otro><option value="">＋ Añadir…</option>
+      ${otros.map((eq) => `<optgroup label="${esc(eq.nombre)}">${eq.jugadores.filter((j) => !j.baja && !c.jugadores.includes(j.id)).sort(ordenDorsal)
+        .map((j) => `<option value="${j.id}">${esc(j.nombre || 'Sin nombre')}${j.pos === 'Portero' ? ' (portero)' : ''}</option>`).join('')}</optgroup>`).join('')}</select></label>` : ''}
+    <label class="campo"><span>Indicaciones</span><textarea data-c="texto" rows="4">${esc(c.texto)}</textarea></label>
+  </details>`;
+}
+
+function htmlConvTexto(w) {
+  const t = textoConvocatoria(w);
+  return `
+    <div class="hoja-acc">
+      <button type="button" class="btn" data-acc="conv-volver">← Volver</button>
+      <h3 class="conv-t">Convocatoria</h3>
+      <span class="espacio"></span>
+      <button type="button" class="btn" data-acc="conv-copiar">Copiar</button>
+      ${navigator.share ? '<button type="button" class="btn" data-acc="conv-compartir">Compartir</button>' : ''}
+      <a class="btn prim" id="conv-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}">WhatsApp</a>
+    </div>
+    ${w.conv.jugadores.length ? '' : '<p class="muted conv-aviso">Aún no hay jugadores convocados.</p>'}
+    <textarea id="conv-txt" class="conv-txt" rows="22" spellcheck="false" aria-label="Texto de la convocatoria">${esc(t)}</textarea>`;
+}
+
 function completarEvento(ev) {
-  if (ev.tipo === 'partido') { ev.rival ??= ''; ev.condicion ??= 'local'; ev.competicion ??= ''; ev.golesFavor ??= ''; ev.golesContra ??= ''; }
+  if (ev.tipo === 'partido') { ev.rival ??= ''; ev.condicion ??= 'local'; ev.competicion ??= ''; ev.jornada ??= ''; ev.golesFavor ??= ''; ev.golesContra ??= ''; }
   if (ev.tipo === 'entrenamiento') {
     ev.titulo ??= ''; ev.ejercicios ??= []; ev.objGeneral ??= ''; ev.objEspecificos ??= '';
     ev.nJugadores ??= activos().length || ''; ev.nPorteros ??= activos().filter((j) => j.pos === 'Portero').length || ''; ev.rec ??= '';
@@ -661,6 +773,7 @@ function completarEvento(ev) {
     ordenarSesion(ev);
   }
   if (ev.tipo === 'pliegues') { ev.titulo ??= ''; ev.medidas ??= {}; }
+  completarConv(ev);
   return ev;
 }
 
@@ -673,7 +786,8 @@ function nuevoEvento(tipo, fecha) {
 function abrirEvento(ev, est = {}) {
   const original = eventos.find((x) => x.id === ev.id);
   const w = est.w || completarEvento(structuredClone(ev));
-  const sel = est.sel || { fase: '', texto: '', tipo: '' };
+  const sel = est.sel || { fase: '', texto: '', tipo: '', conv: w.tipo === 'partido' };
+  let modoPrevio = 'editar';
   let modo = est.modo || (w.tipo === 'entrenamiento' && original ? 'hoja' : 'editar');
   const caja = abrirModal('<div id="ed-evento" class="ed-evento"></div>');
   const box = caja.querySelector('#ed-evento');
@@ -681,8 +795,8 @@ function abrirEvento(ev, est = {}) {
     const sc = caja.scrollTop;
     caja.classList.toggle('muy-ancha', w.tipo === 'entrenamiento');
     caja.classList.toggle('ancha', w.tipo !== 'entrenamiento');
-    caja.classList.toggle('con-hoja', modo === 'hoja');
-    box.innerHTML = modo === 'hoja' ? htmlVistaHoja(w) : htmlEvento(w, !original, sel);
+    caja.classList.toggle('con-hoja', modo === 'hoja' || modo === 'conv');
+    box.innerHTML = modo === 'hoja' ? htmlVistaHoja(w) : modo === 'conv' ? htmlConvTexto(w) : htmlEvento(w, !original, sel);
     caja.scrollTop = sc;
   };
   pintar();
@@ -691,6 +805,10 @@ function abrirEvento(ev, est = {}) {
   const guardarEv = async () => {
     if (!w.fecha) { aviso('Falta la fecha', '#ef4444'); return false; }
     if (w.tipo === 'pliegues') for (const [k, m] of Object.entries(w.medidas)) if (num(m.peso) === '' && num(m.pliegues) === '') delete w.medidas[k];
+    if (w.conv) {
+      if (w.tipo !== 'partido' && w.tipo !== 'entrenamiento') delete w.conv;
+      else if ((E.textosConv?.[w.tipo] ?? TEXTO_CONV[w.tipo]) !== w.conv.texto) { E.textosConv = { ...E.textosConv, [w.tipo]: w.conv.texto }; guardarEquipo(); }
+    }
     if (eventos.find((x) => x.id === w.id)) Object.assign(eventos.find((x) => x.id === w.id), w); else eventos.push(w);
     await almacen.poner('eventos', eventos.find((x) => x.id === w.id));
     return true;
@@ -702,6 +820,11 @@ function abrirEvento(ev, est = {}) {
       const k = t.dataset.e;
       w[k] = ['duracion', 'golesFavor', 'golesContra', 'nJugadores', 'nPorteros', 'rec'].includes(k) ? num(t.value) : t.value;
       if ((k === 'duracion' || k === 'hora') && $('#ses-total')) actualizarTotales();
+      if (['jornada', 'competicion'].includes(k)) box.querySelector('[data-c=titulo]')?.setAttribute('placeholder', tituloConvDefecto(w));
+    } else if (t.dataset.c) {
+      w.conv[t.dataset.c] = t.value;
+    } else if (t.id === 'conv-txt') {
+      $('#conv-wa').href = `https://wa.me/?text=${encodeURIComponent(t.value)}`;
     } else if (t.dataset.si) {
       w.ejercicios[+t.closest('[data-i]').dataset.i].duracion = num(t.value);
       actualizarTotales();
@@ -719,7 +842,18 @@ function abrirEvento(ev, est = {}) {
     $$('[data-i]', box).forEach((li) => { const h = hs[+li.dataset.i]; const s = li.querySelector('.si-hora'); if (s) s.textContent = h ? `${h.ini}–${h.fin}` : ''; });
     FASES.forEach((f) => { const el = box.querySelector(`[data-fase-min="${f}"]`); if (el) el.textContent = minFase(w, f) ? `${minFase(w, f)}′` : ''; });
   };
+  // Nº de jugadores y porteros de la sesión según los convocados
+  const contarConv = () => {
+    $('#conv-n').textContent = w.conv.jugadores.length || '';
+    if (w.tipo !== 'entrenamiento' || !w.conv.jugadores.length) return;
+    const l = convocados(w);
+    w.nPorteros = l.filter(esPortero).length; w.nJugadores = l.length - w.nPorteros;
+    const a = box.querySelector('[data-e=nJugadores]'), b = box.querySelector('[data-e=nPorteros]');
+    if (a) a.value = w.nJugadores; if (b) b.value = w.nPorteros;
+  };
+  box.addEventListener('toggle', (e) => { if (e.target.matches('.conv-ed')) sel.conv = e.target.open; }, true);
   box.addEventListener('change', (e) => {
+    if (e.target.dataset.convOtro != null && e.target.value) { w.conv.jugadores.push(e.target.value); contarConv(); return pintar(); }
     if (e.target.dataset.selk != null) { sel.tipo = e.target.value; $('#sel-res').innerHTML = htmlResultadosSel(sel); }
   });
   box.addEventListener('click', async (e) => {
@@ -729,6 +863,13 @@ function abrirEvento(ev, est = {}) {
       w.condicion = b.dataset.cond;
       b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
       return;
+    }
+    if (b.dataset.convJug) {
+      const id = b.dataset.convJug, l = w.conv.jugadores, k = l.indexOf(id);
+      if (k >= 0) l.splice(k, 1); else l.push(id);
+      if (k >= 0 && jugConv(id)?.fuera) { contarConv(); return pintar(); }
+      b.classList.toggle('on', k < 0); b.setAttribute('aria-pressed', k < 0);
+      return contarConv();
     }
     if (b.dataset.cambiarTipo) {
       w.tipo = b.dataset.cambiarTipo;
@@ -749,6 +890,21 @@ function abrirEvento(ev, est = {}) {
     if (acc === 'ver-hoja') { modo = 'hoja'; return pintar(); }
     if (acc === 'editar-ses') { modo = 'editar'; return pintar(); }
     if (acc === 'imprimir') return imprimirHoja();
+    if (acc === 'conv-texto') { e.preventDefault(); modoPrevio = modo; modo = 'conv'; caja.scrollTop = 0; return pintar(); }
+    if (acc === 'conv-volver') { modo = modoPrevio; return pintar(); }
+    if (acc === 'conv-copiar') {
+      const t = $('#conv-txt').value;
+      try { await navigator.clipboard.writeText(t); } catch { $('#conv-txt').select(); document.execCommand('copy'); }
+      return aviso('Texto copiado');
+    }
+    if (acc === 'conv-compartir') return navigator.share({ text: $('#conv-txt').value }).catch(() => {});
+    if (acc === 'conv-todos' || acc === 'conv-ninguno') {
+      const ids = activos().map((j) => j.id);
+      w.conv.jugadores = w.conv.jugadores.filter((id) => !ids.includes(id));
+      if (acc === 'conv-todos') w.conv.jugadores.unshift(...ids);
+      contarConv();
+      return pintar();
+    }
     if (acc === 'sel-abrir') {
       sel.fase = sel.fase === b.dataset.fase ? '' : b.dataset.fase;
       pintar();
@@ -808,6 +964,7 @@ function htmlVistaHoja(w) {
     <div class="hoja-acc">
       <button type="button" class="btn" data-acc="editar-ses">✎ Editar sesión</button>
       <button type="button" class="btn" data-acc="imprimir">Imprimir / PDF</button>
+      <button type="button" class="btn" data-acc="conv-texto">Convocatoria</button>
       <span class="espacio"></span>
       <button type="button" class="btn prim" data-acc="x">Cerrar</button>
     </div>
@@ -831,6 +988,7 @@ function htmlSesionEd(w, sel) {
       <label class="campo" title="Jugadores en recuperación"><span>Rec</span><input data-e="rec" type="number" min="0" value="${esc(w.rec)}"></label>
       <label class="campo"><span>Lugar</span><input data-e="lugar" value="${esc(w.lugar)}"></label>
     </div>
+    ${htmlConvEd(w, sel)}
     <h4 class="sec-t sec-barra">Objetivos</h4>
     <label class="campo"><span>Objetivos generales</span><input data-e="objGeneral" value="${esc(w.objGeneral)}" maxlength="160" placeholder="MdJ ofensivo: ataque 3-1" autofocus></label>
     <label class="campo"><span>Objetivos específicos</span><textarea data-e="objEspecificos" rows="4" placeholder="Uno por línea">${esc(w.objEspecificos)}</textarea></label>
@@ -875,11 +1033,13 @@ function htmlEvento(w, esNuevo, sel) {
         ${c('rival', 'Rival', 'maxlength="80" autofocus', 'span-2')}
         <label class="campo"><span>Condición</span><div class="seg">${['local', 'visitante'].map((x) => `<button type="button" class="${w.condicion === x ? 'on' : ''}" data-cond="${x}">${x === 'local' ? 'Local' : 'Visitante'}</button>`).join('')}</div></label>
         ${c('competicion', 'Competición')}
-        ${c('lugar', 'Lugar', '', 'span-2')}
+        ${c('jornada', 'Jornada', 'maxlength="10"')}
+        ${c('lugar', 'Lugar')}
         <div class="campo"><span>Resultado</span><div class="marcador-in">
           <input data-e="golesFavor" type="number" min="0" max="99" value="${esc(w.golesFavor)}" aria-label="Goles a favor"><b>–</b>
           <input data-e="golesContra" type="number" min="0" max="99" value="${esc(w.golesContra)}" aria-label="Goles en contra"></div></div>
       </div>
+      ${htmlConvEd(w, sel)}
       <label class="campo"><span>Notas</span><textarea data-e="notas" rows="3">${esc(w.notas)}</textarea></label>
       <div class="fila"><button type="button" class="btn" data-acc="analisis">▶ ${w.analisisId ? 'Abrir análisis de vídeo' : 'Crear análisis de vídeo'}</button></div>`;
   } else if (w.tipo === 'entrenamiento') {

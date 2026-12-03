@@ -410,3 +410,21 @@
   body.imprimiendo .hoja, body.imprimiendo .hoja * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body.imprimiendo .hoja-c tr { break-inside: avoid; }
 }
+
+/* ---------- Convocatoria ---------- */
+.conv-ed > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; margin-bottom: 8px; }
+.conv-ed > summary::-webkit-details-marker { display: none; }
+.conv-ed > summary h4 { margin: 0; font: 700 20px var(--estrecha); }
+.conv-ed > summary::before { content: '▸'; color: var(--pintura-2); transition: transform .12s; }
+.conv-ed[open] > summary::before { transform: rotate(90deg); }
+.conv-ed[open] { padding-bottom: 6px; }
+.conv-cab { display: flex; align-items: center; gap: 6px; font: 700 16px var(--estrecha); margin-top: 6px; }
+.conv-jug { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; padding: 8px 0; }
+.conv-jug .jug-card { width: auto; position: relative; }
+.jc-eq { position: absolute; top: 2px; left: 6px; padding: 0 5px; border-radius: 6px; font: 700 11px/1.5 var(--estrecha); background: var(--pintura-2); color: var(--pista); }
+.conv-otro { max-width: 360px; }
+.conv-t { margin: 0 0 0 4px; font: 700 20px var(--estrecha); }
+.conv-txt { width: 100%; min-height: 420px; font: 15px/1.45 system-ui, sans-serif; white-space: pre-wrap; }
+.conv-aviso { margin: 0 0 8px; }
+@media (max-width: 640px) { .hoja-acc { flex-wrap: wrap; } }
+a.btn { text-decoration: none; }
