@@ -350,9 +350,6 @@ h4.grupo-c .btn { margin-left: auto; }
 .ed-nombre { flex: 1; min-width: 0; font: 700 20px var(--estrecha); background: transparent; border-color: transparent; padding-left: 6px; }
 .ed-nombre:hover, .ed-nombre:focus { border-color: var(--raya); }
 .ed-cat { width: 100%; margin-bottom: 8px; border-left: 4px solid var(--c); font-weight: 600; }
-.ed-sec { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; }
-.ed-sec h4.grupo { margin: 0; flex: 1; }
-.ed-sec select { width: auto; }
 .ed-rep { margin: 8px 0 0; }
 .exp-dur { font: 800 28px var(--marcador-letra); margin: 4px 0 10px; }
 .bloque { padding: 10px; border-radius: var(--radio); background: var(--pista); border: 1.5px solid var(--raya); }
@@ -378,11 +375,16 @@ h4.grupo-c .btn { margin-left: auto; }
 .chip button:hover { color: var(--peligro); }
 
 /* Jugadores en el editor de corte */
-details.jugadores { margin: 12px 0; padding: 8px 10px; border-radius: var(--radio); background: var(--pista); border: 1.5px solid var(--raya); }
-details.jugadores summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font: 700 17px var(--estrecha); list-style: none; }
-details.jugadores summary::-webkit-details-marker { display: none; }
-details.jugadores summary::before { content: '▸'; color: var(--pintura-2); transition: transform .12s; }
-details.jugadores[open] summary::before { transform: rotate(90deg); }
+/* Secciones desplegables del editor de corte */
+details.sec { margin: 6px 0; padding: 0 10px; border-radius: var(--radio); background: var(--pista); border: 1.5px solid var(--raya); }
+details.sec[open] { padding-bottom: 10px; }
+details.sec summary { display: flex; align-items: center; gap: 8px; min-height: 42px; cursor: pointer; font: 700 17px var(--estrecha); list-style: none; }
+details.sec summary::-webkit-details-marker { display: none; }
+details.sec summary::before { content: '▸'; color: var(--pintura-2); transition: transform .12s; }
+details.sec[open] summary::before { transform: rotate(90deg); }
+details.sec summary:hover { color: var(--pintura); }
+details.sec > textarea, details.sec > select { width: 100%; }
+details.sec .anotaciones { margin-bottom: 8px; }
 .rejilla-jug { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; margin-top: 10px; }
 /* Jugador = camiseta con dorsal */
 .jug {

@@ -46,7 +46,7 @@ let fuente = null; // { url, local }
 let sinCors = false; // vídeo por URL sin permiso para leer la imagen (no hay miniaturas ni exportación)
 let pestana = 'cortes';
 let plantilla = []; // jugadores del equipo (común a todos los análisis)
-let jugAbierto = false;
+const secAbiertas = new Set(['recorte']); // secciones desplegadas del editor de corte
 let clipAbierto = null;
 const filtros = { cat: '', orden: 'cat', texto: '', jug: '' };
 let seleccion = new Set();
@@ -1125,7 +1125,7 @@ function htmlJugadoresCorte(c) {
   const sel = c.jugadores.map(jugador).sort(ordenDorsal);
   const disponibles = [...jugadoresActivos(), ...sel.filter((j) => j.baja)].sort(ordenDorsal);
   return `
-    <details class="jugadores" ${jugAbierto ? 'open' : ''}>
+    <details class="sec jugadores" data-sec="jugadores" ${secAbiertas.has('jugadores') ? 'open' : ''}>
       <summary><span>Jugadores</span> <span class="cuenta">${sel.length || ''}</span></summary>
       ${disponibles.length ? `<div class="rejilla-jug">${disponibles.map((j) => `
         <button type="button" class="jug${c.jugadores.includes(j.id) ? ' on' : ''}" data-toggle-jug="${j.id}" aria-pressed="${c.jugadores.includes(j.id)}">
@@ -1151,7 +1151,8 @@ function htmlEditor(c) {
     </div>
     <select class="ed-cat" data-ed="cat" aria-label="Categoría" style="--c:${k.color}">${P.panel.map((o) => `<option value="${o.id}" ${o.id === c.cat ? 'selected' : ''}>${esc(o.nombre)}</option>`).join('')}</select>
 
-    <div class="bloque">
+    <details class="sec" data-sec="recorte" ${secAbiertas.has('recorte') ? 'open' : ''}>
+      <summary><span>Duración</span><span class="espacio"></span><b class="duracion" id="ed-dur">${(c.fin - c.inicio).toFixed(1)} s</b></summary>
       <div class="recorte" id="recorte" title="Arrastra los extremos para recortar o alargar">
         <div class="rc-sel" id="rc-sel"><span class="rc-asa" data-asa="inicio"></span><span class="rc-asa" data-asa="fin"></span></div>
         <div class="rc-cabezal" id="rc-cabezal"></div>
@@ -1169,16 +1170,18 @@ function htmlEditor(c) {
         <button type="button" class="btn prim peq" data-acc="rep-clip">▶ Reproducir</button>
         <button type="button" class="btn icono peq" data-acc="ver-despues" title="Ver lo siguiente">⏭</button>
         <label class="chk" title="En bucle"><input type="checkbox" data-ed="bucle" ${rep.bucle ? 'checked' : ''}> ⟳</label>
-        <span class="espacio"></span>
-        <b class="duracion" id="ed-dur">${(c.fin - c.inicio).toFixed(1)} s</b>
       </div>
-    </div>
+    </details>
 
     ${htmlJugadoresCorte(c)}
 
-    <textarea data-ed="nota" rows="2" placeholder="Notas" aria-label="Notas">${esc(c.nota)}</textarea>
+    <details class="sec" data-sec="notas" ${secAbiertas.has('notas') ? 'open' : ''}>
+      <summary><span>Notas</span>${c.nota.trim() ? ' <span class="cuenta">✓</span>' : ''}</summary>
+      <textarea data-ed="nota" rows="3" placeholder="Notas" aria-label="Notas">${esc(c.nota)}</textarea>
+    </details>
 
-    <div class="ed-sec"><h4 class="grupo">Dibujos</h4><button type="button" class="btn peq" data-acc="dibujar" title="Dibujar en el fotograma actual">✎ Dibujar</button></div>
+    <details class="sec" data-sec="dibujos" ${secAbiertas.has('dibujos') ? 'open' : ''}>
+      <summary><span>Dibujos</span> <span class="cuenta">${c.anotaciones.length || ''}</span></summary>
     ${c.anotaciones.length ? `<ul class="anotaciones">${c.anotaciones.map((a) => `
       <li data-anot="${a.id}" class="an-fila">
         <button type="button" class="link" data-acc="ir-anot" title="Ir a este fotograma">${fmt(a.t)}</button>
@@ -1188,11 +1191,15 @@ function htmlEditor(c) {
         <button type="button" class="btn icono peq" data-acc="editar-anot" title="Editar">✎</button>
         <button type="button" class="btn icono peq peligro" data-acc="borrar-anot" title="Borrar">✕</button>
       </li>`).join('')}</ul>` : ''}
+      <button type="button" class="btn peq" data-acc="dibujar" title="Dibujar en el fotograma actual">✎ Dibujar</button>
+    </details>
 
-    <div class="ed-sec"><h4 class="grupo">Listas</h4>
-      <select data-acc="a-lista-uno" aria-label="Añadir a lista"><option value="">＋ Añadir…</option>
-      ${P.listas.filter((l) => !l.clips.includes(c.id)).map((l) => `<option value="${l.id}">${esc(l.nombre)}</option>`).join('')}<option value="__nueva">＋ Nueva lista…</option></select></div>
-    ${enListas.length ? `<div class="chips">${enListas.map((l) => `<span class="chip">${esc(l.nombre)} <button type="button" data-acc="quitar-de-lista" data-lista="${l.id}" title="Quitar de la lista">✕</button></span>`).join('')}</div>` : ''}
+    <details class="sec" data-sec="listas" ${secAbiertas.has('listas') ? 'open' : ''}>
+      <summary><span>Listas</span> <span class="cuenta">${enListas.length || ''}</span></summary>
+      ${enListas.length ? `<div class="chips">${enListas.map((l) => `<span class="chip">${esc(l.nombre)} <button type="button" data-acc="quitar-de-lista" data-lista="${l.id}" title="Quitar de la lista">✕</button></span>`).join('')}</div>` : ''}
+      <select data-acc="a-lista-uno" aria-label="Añadir a lista"><option value="">＋ Añadir a lista…</option>
+      ${P.listas.filter((l) => !l.clips.includes(c.id)).map((l) => `<option value="${l.id}">${esc(l.nombre)}</option>`).join('')}<option value="__nueva">＋ Nueva lista…</option></select>
+    </details>
 
     <div class="fila sep">
       <button type="button" class="btn peq" data-acc="exp-clip">Exportar</button>
@@ -1474,9 +1481,12 @@ lateral.addEventListener('click', async (e) => {
   pintarLateral();
 });
 
-// El desplegable de jugadores recuerda si estaba abierto.
+// Las secciones desplegables del editor recuerdan si estaban abiertas.
 lateral.addEventListener('toggle', (e) => {
-  if (e.target.matches?.('details.jugadores')) jugAbierto = e.target.open;
+  const sec = e.target.dataset?.sec;
+  if (!sec) return;
+  if (e.target.open) secAbiertas.add(sec); else secAbiertas.delete(sec);
+  if (sec === 'recorte' && e.target.open) pintarRecorte();
 }, true);
 
 lateral.addEventListener('change', async (e) => {
