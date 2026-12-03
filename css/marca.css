@@ -1,0 +1,139 @@
+/* =====================================================================
+   Futsal Coachdrawer · imagen de marca
+   Hueso, tinta negra y rojo de pista. Todo es «pizarra sobre tablilla»:
+   superficies planas de papel con trazo negro de 2 px, sin sombras suaves.
+   La rotulación ancha y negra (Archivo 125 % / 900) se reserva para la marca
+   y los títulos de sección; el resto va en Archivo y Archivo Narrow.
+   ===================================================================== */
+
+/* ---------- Rotulación de marca ---------- */
+.marca-lockup, .vista-cab h1, .club-marca span, .hoja-titulo {
+  font-family: var(--ancha); font-weight: 900; font-stretch: 125%;
+  text-transform: uppercase; letter-spacing: -.015em; line-height: .9;
+}
+.vista-cab h1 { font-size: clamp(26px, 3.2vw, 38px); }
+.vista-cab h1 span { color: var(--pintura-3); }
+.cal-mes span { color: var(--marcador); }
+h3, h4, h5 { font-family: var(--estrecha); }
+
+/* ---------- Pantalla de equipos: el lockup de la marca ---------- */
+.equipos-cab { display: block; padding: 48px 24px 28px; text-align: center; }
+.equipos-cab .marca-lockup {
+  font-family: var(--ancha); font-weight: 900; font-stretch: 125%; line-height: .9;
+  display: grid; justify-items: center; gap: clamp(10px, 2vw, 22px); margin: 0 auto; width: fit-content;
+  color: var(--pintura);
+}
+.marca-futsal { font-size: clamp(48px, 9.4vw, 124px); }
+.marca-coach { font-size: clamp(26px, 5.6vw, 78px); }
+.logo-marca { width: clamp(74px, 11vw, 132px); height: auto; }
+.marca-by {
+  justify-self: end; margin-top: calc(-1 * clamp(8px, 1.6vw, 18px));
+  font: 400 clamp(15px, 2vw, 26px)/1 var(--texto); font-stretch: 100%; text-transform: none; letter-spacing: .01em;
+}
+.equipos-cuerpo h2 { border-top: 2px solid var(--pintura); font: 800 22px var(--texto); }
+.entidad-t { color: var(--pintura); font: 700 15px var(--estrecha); text-transform: none; letter-spacing: 0; display: flex; align-items: center; gap: 10px; }
+.entidad-t:not(:empty)::after { content: ''; flex: 1; height: 2px; background: var(--pintura); }
+
+.equipo-card {
+  background: var(--pista-media); border: 2px solid var(--pintura); border-radius: var(--radio);
+  transition: transform .12s, box-shadow .12s;
+}
+.equipo-card:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--marcador); border-color: var(--pintura); }
+.equipo-card.nuevo { background: transparent; border: 2px dashed var(--pintura-3); }
+.equipo-card.nuevo:hover { border-color: var(--pintura); box-shadow: none; transform: none; }
+.equipo-card.nuevo .escudo { --c: var(--pintura); }
+.eq-abrir b, .equipo-card.nuevo b { font: 800 22px/1.05 var(--texto); }
+
+/* ---------- Escudos ---------- */
+.escudo i { color: #fff; font-family: var(--texto); font-weight: 900; }
+.escudo.con-logo { clip-path: none; background: none; }
+.escudo.con-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.escudo-ed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.escudo-ed .escudo { width: 52px; height: 60px; }
+
+/* ---------- Estructura: lateral ---------- */
+.club-lateral { background: var(--pista); border-right: 2px solid var(--pintura); }
+.club-marca { display: flex; align-items: center; gap: 10px; padding: 4px 6px 12px; color: var(--pintura); text-decoration: none; border-bottom: 2px solid var(--pintura); }
+.club-marca .logo-mini { width: 30px; height: auto; flex: none; }
+.club-marca span { font-size: 14px; line-height: .95; }
+.club-equipo:hover { background: var(--pista-media); border-color: var(--pintura); }
+.club-equipo b { font: 800 18px/1.05 var(--texto); }
+.club-nav a { color: var(--pintura); font: 600 17px var(--estrecha); border-left: 0; border-radius: var(--radio); }
+.club-nav a:hover { background: var(--pista-media); }
+.club-nav a.activa { background: var(--marcador); color: #fff; }
+
+/* ---------- Botones ---------- */
+.btn { border-color: var(--pintura); border-radius: var(--radio); }
+.btn:hover { background: var(--pista-media); border-color: var(--pintura); }
+.btn.peligro { border-color: var(--peligro); }
+.btn.activo { background: var(--pintura); color: #fff; }
+.seg { border: 2px solid var(--pintura); border-radius: var(--radio); background: var(--pista-media); }
+.seg button { border-radius: 1px; }
+.seg-tipo button.on { color: #fff; }
+input, select, textarea { background: var(--pista-media); border-color: var(--pintura-3); }
+input:hover, select:hover, textarea:hover { border-color: var(--pintura); }
+input:focus, select:focus, textarea:focus { border-color: var(--pintura); outline: none; box-shadow: 0 0 0 2px var(--marcador); }
+
+/* Botón «+»: ficha roja con trazo de tablilla */
+.fab { border: 2.5px solid var(--pintura); color: #fff; box-shadow: 4px 4px 0 var(--pintura); }
+.fab:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--pintura); }
+.fab:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--pintura); }
+
+/* ---------- Ventanas y avisos ---------- */
+.modal-caja { border: 2px solid var(--pintura); border-radius: var(--radio); box-shadow: 6px 6px 0 var(--pintura); }
+.toast { background: var(--pintura); color: #fff; border: 0; border-radius: var(--radio); }
+
+/* ---------- Calendario: la tablilla ---------- */
+.cal { border: 2px solid var(--pintura); border-radius: var(--radio); background: var(--raya); gap: 1px; }
+.cal-dsem, .cal-semana { background: var(--pista); color: var(--pintura); }
+.cal-dsem { border-bottom: 2px solid var(--pintura); }
+.cal-semana { border-right: 2px solid var(--pintura); }
+.cal-dia { background: var(--pista-media); }
+.cal-dia:hover { background: var(--pista-clara); }
+.cal-dia.fuera { background: var(--pista); }
+.cal-dia.fuera .cal-num { color: var(--pintura-3); }
+.cal-num { color: var(--pintura); font-weight: 800; }
+.cal-dia.hoy .cal-num { color: #fff; border-radius: 2px; }
+.ev { border-radius: 2px; background: color-mix(in srgb, var(--c) 10%, #fff); }
+.ev:hover { background: color-mix(in srgb, var(--c) 18%, #fff); }
+.ev-partido { background: color-mix(in srgb, var(--c) 14%, #fff); }
+.leyenda span::before { border-radius: 1px; }
+
+/* ---------- Listas y tarjetas ---------- */
+.proyecto { border-bottom: 1.5px solid var(--raya); }
+.proyecto:hover { background: var(--pista-media); }
+.ej-card, .sem-info, .sem-dia { border-radius: var(--radio); }
+.ej-card:hover { border-color: var(--pintura); }
+
+/* ---------- Estudio de vídeo ---------- */
+.estudio > .cab { border-bottom: 2px solid var(--pintura); }
+.lateral { border-left: 2px solid var(--pintura); }
+
+@media (max-width: 760px) {
+  .equipos-cab { padding: 32px 16px 20px; }
+  .club-marca { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .equipo-card, .fab { transition: none; }
+}
+
+/* ---------- Fichas de jugador: convocado en negro, «Rec» en rojo ---------- */
+.jug-card.on .avatar { box-shadow: 0 0 0 3px var(--pintura); }
+.jug-card.on .av-dorsal { background: var(--pintura); color: #fff; box-shadow: 0 0 0 2px #fff; }
+.av-dorsal { background: #fff; color: var(--pintura); box-shadow: 0 0 0 1.5px var(--pintura); font-family: var(--texto); font-weight: 800; }
+.conv-rec { border-color: var(--pintura-3); }
+.conv-item.rec .conv-rec { background: var(--marcador); border-color: var(--marcador); color: #fff; }
+.conv-item.rec .jug-card .avatar { box-shadow: 0 0 0 3px var(--marcador); }
+.conv-item.rec .av-dorsal { background: var(--marcador); color: #fff; }
+.conv-resumen span { background: var(--pista-media); border-color: var(--pintura); color: var(--pintura); }
+.conv-resumen b { color: var(--pintura); }
+.cuenta { background: var(--pintura); color: #fff; }
+
+/* ---------- Ajustes finales ---------- */
+.ej-img:has(.ej-vacio) { background: var(--pista-clara); }
+.ej-img svg.ej-vacio { stroke: var(--pintura-3); }
+.hj-filas { display: flex; flex-direction: column; }
+.hj-fila { flex: 1; }
+@media (max-width: 900px) {
+  .club-nav a.activa { border-bottom-color: var(--pintura); }
+}

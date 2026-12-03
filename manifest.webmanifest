@@ -1,10 +1,10 @@
 {
-  "name": "Gestión de equipos",
-  "short_name": "Equipos",
+  "name": "Futsal Coachdrawer",
+  "short_name": "Coachdrawer",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0d2236",
-  "theme_color": "#0d2236",
+  "background_color": "#e8e6e2",
+  "theme_color": "#e8e6e2",
   "lang": "es",
   "icons": [
     { "src": "icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }

@@ -3,48 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0d2236">
-  <title>Gestión de equipos</title>
+  <meta name="theme-color" content="#e8e6e2">
+  <title>Futsal Coachdrawer</title>
   <link rel="icon" href="icono.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=Big+Shoulders+Display:wght@700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&family=Archivo+Narrow:wght@500;600;700&display=swap">
   <meta http-equiv="Cache-Control" content="no-cache">
-  <link rel="stylesheet" href="css/editor.css?v=2026-12-03.6">
-  <link rel="stylesheet" href="css/club.css?v=2026-12-03.6">
+  <link rel="stylesheet" href="css/editor.css?v=2026-12-03.8">
+  <link rel="stylesheet" href="css/club.css?v=2026-12-03.8">
+  <link rel="stylesheet" href="css/marca.css?v=2026-12-03.8">
 </head>
 <body>
 
 <!-- ============ Selección de equipo ============ -->
 <section id="equipos" class="equipos" hidden>
   <header class="equipos-cab">
-    <h1>Gestión de equipos</h1>
-    <svg class="pista-dibujo" viewBox="-14 -6 428 212" role="img" aria-label="Pizarra con una jugada de ataque 3-1 dibujada sobre la pista">
-      <defs>
-        <marker id="punta" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#38c6e8"/></marker>
-        <marker id="punta-b" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1f4f7"/></marker>
-      </defs>
-      <rect x="0" y="0" width="400" height="200" rx="2" fill="#12304a"/>
-      <g fill="none" stroke="#f1f4f7" stroke-opacity=".55" stroke-width="1.5">
-        <rect x="0" y="0" width="400" height="200"/>
-        <path d="M200 0v200"/>
-        <circle cx="200" cy="100" r="30"/>
-        <path d="M0 25a60 60 0 0 1 60 60v30a60 60 0 0 1 -60 60"/>
-        <path d="M400 25a60 60 0 0 0 -60 60v30a60 60 0 0 0 60 60"/>
-        <path d="M0 85h-9v30h9M400 85h9v30h-9"/>
-      </g>
-      <g fill="#f1f4f7" fill-opacity=".55"><circle cx="200" cy="100" r="2"/><circle cx="60" cy="100" r="1.8"/><circle cx="340" cy="100" r="1.8"/></g>
-      <path d="M216 150 Q262 176 300 146" fill="none" stroke="#38c6e8" stroke-width="3" stroke-linecap="round" marker-end="url(#punta)" class="carrera"/>
-      <path d="M131 94 L188 56" fill="none" stroke="#f1f4f7" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round" marker-end="url(#punta-b)"/>
-      <g fill="none" stroke="#7591ad" stroke-width="2">
-        <circle cx="252" cy="72" r="9"/><circle cx="250" cy="128" r="9"/><circle cx="318" cy="66" r="9"/><circle cx="326" cy="132" r="9"/><circle cx="384" cy="100" r="9"/>
-      </g>
-      <g font-family="'Big Shoulders Display','Barlow Condensed',sans-serif" font-weight="800" font-size="12" text-anchor="middle">
-        <g fill="#f1f4f7"><circle cx="22" cy="100" r="10"/><circle cx="120" cy="100" r="10"/><circle cx="200" cy="44" r="10"/><circle cx="204" cy="150" r="10"/><circle cx="296" cy="100" r="10"/></g>
-        <g fill="#0d2236"><text x="22" y="104.5">1</text><text x="120" y="104.5">4</text><text x="200" y="48.5">7</text><text x="204" y="154.5">10</text><text x="296" y="104.5">9</text></g>
-      </g>
-    </svg>
+    <h1 class="marca-lockup" aria-label="Futsal Coachdrawer, by Julimartin">
+      <span class="marca-futsal">Futsal</span>
+      <svg class="logo-marca" viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect x="3" y="8" width="94" height="119" fill="#fff" stroke="#000" stroke-width="3"/>
+  <rect x="13" y="20" width="74" height="97" fill="#c00000" stroke="#000" stroke-width="3"/>
+  <g fill="none" stroke="#000" stroke-width="3">
+    <path d="M13 68.5h74"/><circle cx="50" cy="68.5" r="10"/>
+    <path d="M31 20v14h38V20M43 20v6h14v-6M43 34a7 7 0 0 0 14 0"/>
+    <path d="M31 117v-14h38v14M43 117v-6h14v6M43 103a7 7 0 0 1 14 0"/>
+  </g>
+  <rect x="30" y="3" width="40" height="13" rx="3" fill="#fff" stroke="#000" stroke-width="3"/>
+  <g fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="27" cy="47" r="3.6"/><circle cx="74" cy="71" r="3.6"/><circle cx="31" cy="106" r="3.6"/>
+    <path d="M62.5 48.5l5 5M67.5 48.5l-5 5M47.5 66l5 5M52.5 66l-5 5"/>
+    <path d="M60 63Q53 51 39 47.5"/><path d="M42.5 44.5l-4 3 4.5 2.5"/>
+    <path d="M37 101Q44 85 62 79"/><path d="M57.5 77.5l5 1.5-2.5 4.5"/>
+  </g>
+</svg>
+      <span class="marca-coach">Coachdrawer</span>
+      <span class="marca-by">by Julimartin</span>
+    </h1>
   </header>
   <div class="equipos-cuerpo">
     <h2>Elige equipo</h2>
@@ -55,6 +51,22 @@
 <!-- ============ Equipo: calendario, análisis, plantilla, semanas, ejercicios ============ -->
 <section id="club" class="club" hidden>
   <aside class="club-lateral">
+    <a class="club-marca" href="#/" title="Futsal Coachdrawer · Elegir equipo"><svg class="logo-mini" viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect x="3" y="8" width="94" height="119" fill="#fff" stroke="#000" stroke-width="3"/>
+  <rect x="13" y="20" width="74" height="97" fill="#c00000" stroke="#000" stroke-width="3"/>
+  <g fill="none" stroke="#000" stroke-width="3">
+    <path d="M13 68.5h74"/><circle cx="50" cy="68.5" r="10"/>
+    <path d="M31 20v14h38V20M43 20v6h14v-6M43 34a7 7 0 0 0 14 0"/>
+    <path d="M31 117v-14h38v14M43 117v-6h14v6M43 103a7 7 0 0 1 14 0"/>
+  </g>
+  <rect x="30" y="3" width="40" height="13" rx="3" fill="#fff" stroke="#000" stroke-width="3"/>
+  <g fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="27" cy="47" r="3.6"/><circle cx="74" cy="71" r="3.6"/><circle cx="31" cy="106" r="3.6"/>
+    <path d="M62.5 48.5l5 5M67.5 48.5l-5 5M47.5 66l5 5M52.5 66l-5 5"/>
+    <path d="M60 63Q53 51 39 47.5"/><path d="M42.5 44.5l-4 3 4.5 2.5"/>
+    <path d="M37 101Q44 85 62 79"/><path d="M57.5 77.5l5 1.5-2.5 4.5"/>
+  </g>
+</svg><span>Futsal<br>Coachdrawer</span></a>
     <button type="button" class="club-equipo" id="club-equipo" title="Cambiar de equipo"></button>
     <nav class="club-nav" id="club-nav">
       <a href="#" data-vista="calendario"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendario</span></a>
@@ -179,6 +191,6 @@
 <div id="toast-global" class="toast toast-global" hidden></div>
 <div id="modal" class="modal" hidden><div class="modal-caja" id="modal-caja" role="dialog" aria-modal="true"></div></div>
 
-<script type="module" src="js/club.js?v=2026-12-03.6"></script>
+<script type="module" src="js/club.js?v=2026-12-03.8"></script>
 </body>
 </html>

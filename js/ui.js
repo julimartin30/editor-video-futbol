@@ -1,5 +1,5 @@
 // Piezas de interfaz compartidas por la gestión del equipo y el editor de vídeo.
-import { $, esc } from './util.js?v=2026-12-03.6';
+import { $, esc } from './util.js?v=2026-12-03.8';
 
 // ---------------------------------------------------------------------------
 // Ventana modal
@@ -65,7 +65,7 @@ export const iniciales = (j) => (j.nombre || '').split(/\s+/).filter(Boolean).sl
 export const avatarJug = (j) => `<span class="avatar"${j.foto ? ` style="background-image:url(${j.foto})"` : ''}>${j.foto ? '' : `<i>${esc(iniciales(j))}</i>`}${j.dorsal ? `<b class="av-dorsal">${esc(j.dorsal)}</b>` : ''}</span>`;
 
 // Reduce una imagen. Con `cuadrado`, recorta un cuadrado algo alto (donde suele estar la cara).
-export async function reducirImagen(file, { lado = 192, cuadrado = true, calidad = 0.85 } = {}) {
+export async function reducirImagen(file, { lado = 192, cuadrado = true, calidad = 0.85, tipo = 'image/jpeg' } = {}) {
   const img = await createImageBitmap(file);
   const cv = document.createElement('canvas');
   const g = cv.getContext('2d');
@@ -80,7 +80,7 @@ export async function reducirImagen(file, { lado = 192, cuadrado = true, calidad
     g.drawImage(img, 0, 0, cv.width, cv.height);
   }
   img.close?.();
-  return cv.toDataURL('image/jpeg', calidad);
+  return cv.toDataURL(tipo, calidad);
 }
 
 // ---------------------------------------------------------------------------

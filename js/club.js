@@ -1,22 +1,22 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen } from './almacen.js?v=2026-12-03.6';
-import { $, $$, esc, uid } from './util.js?v=2026-12-03.6';
+import { almacen } from './almacen.js?v=2026-12-03.8';
+import { $, $$, esc, uid } from './util.js?v=2026-12-03.8';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad,
-} from './ui.js?v=2026-12-03.6';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.6';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.6';
+} from './ui.js?v=2026-12-03.8';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.8';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.8';
 
 // ---------------------------------------------------------------------------
 // Catálogos
 // ---------------------------------------------------------------------------
 const TIPOS_EV = {
-  partido: { nombre: 'Partido', color: '#ffb627', hora: '18:00', duracion: 40 },
-  entrenamiento: { nombre: 'Entrenamiento', color: '#38c6e8', hora: '19:00', duracion: 90 },
-  pliegues: { nombre: 'Pliegues', color: '#c084fc', hora: '10:00', duracion: 60 },
+  partido: { nombre: 'Partido', color: '#c00000', hora: '18:00', duracion: 40 },
+  entrenamiento: { nombre: 'Entrenamiento', color: '#000000', hora: '19:00', duracion: 90 },
+  pliegues: { nombre: 'Pliegues', color: '#8a847c', hora: '10:00', duracion: 60 },
 };
 const ICONO_EV = {
   partido: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l4 2.9-1.5 4.6h-5L8 10.4z"/></svg>',
@@ -57,7 +57,14 @@ const activos = () => (E?.jugadores || []).filter((j) => !j.baja).sort(ordenDors
 const ejercicio = (id) => ejercicios.find((x) => x.id === id) || { id, nombre: '(ejercicio borrado)', tipo: '' };
 const temporadaActual = () => { const y = ahora.getFullYear(); return ahora.getMonth() >= 6 ? `${y}/${String(y + 1).slice(2)}` : `${y - 1}/${String(y).slice(2)}`; };
 const inicialesEq = (n) => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
-const escudo = (eq) => `<span class="escudo" style="--c:${esc(eq.color || '#38c6e8')}"><i>${esc(inicialesEq(eq.nombre))}</i></span>`;
+// Escudos: cada equipo usa el de su entidad (o el suyo si no tiene entidad).
+let logos = {}; // clave de entidad → imagen
+const logoDe = (eq) => (claveEnt(eq.entidad) ? logos[claveEnt(eq.entidad)] : eq.escudo) || '';
+const escudo = (eq) => {
+  const l = logoDe(eq);
+  return l ? `<span class="escudo con-logo"><img src="${l}" alt=""></span>`
+    : `<span class="escudo" style="--c:${esc(eq.color || '#c00000')}"><i>${esc(inicialesEq(eq.nombre))}</i></span>`;
+};
 const num = (v) => (v === '' || v == null || isNaN(+v) ? '' : +v);
 
 function tituloEv(ev) {
@@ -111,7 +118,7 @@ function mostrarEquipos() {
   E = null;
   $('#club').hidden = true;
   $('#equipos').hidden = false;
-  document.title = 'Gestión de equipos';
+  document.title = 'Futsal Coachdrawer';
   const tarjeta = (eq) => `
     <div class="equipo-card" style="--c:${esc(eq.color)}">
       <a href="#/${eq.id}/calendario" class="eq-abrir">${escudo(eq)}<b>${esc(eq.nombre)}</b>${eq.categoria ? `<small>${esc(eq.categoria)}</small>` : ''}</a>
@@ -149,6 +156,11 @@ function abrirEquipo(eq) {
       </div>
       <label class="campo"><span>Entidad</span><input name="entidad" value="${esc(w.entidad || '')}" maxlength="80" list="lista-entidades" placeholder="Club al que pertenece">
         <datalist id="lista-entidades">${[...new Set(equipos.map((x) => (x.entidad || '').trim()).filter(Boolean))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist></label>
+      <div class="campo"><span>Escudo de la entidad</span>
+        <div class="escudo-ed"><span id="escudo-prev"></span>
+          <label class="btn peq">Subir imagen<input type="file" accept="image/*" data-escudo hidden></label>
+          <button type="button" class="btn peq" data-quitar-escudo>Quitar</button></div>
+        <small class="muted">Lo comparten todos los equipos de la misma entidad.</small></div>
       <label class="campo"><span>Abreviatura en convocatorias</span><input name="abrev" value="${esc(w.abrev || '')}" maxlength="8" placeholder="${esc(inicialesEq(w.nombre || 'Equipo'))}"></label>
       <div class="campo"><span>Color</span><div class="colores">${COLORES_EQ.map((c) => `<label class="color-op" style="--c:${c}"><input type="radio" name="color" value="${c}" ${c === w.color ? 'checked' : ''}><span></span></label>`).join('')}
         <input type="color" name="color-libre" value="${esc(w.color)}" title="Otro color"></div></div>
@@ -160,6 +172,24 @@ function abrirEquipo(eq) {
       </div>
     </form>`);
   const f = caja.querySelector('form');
+  // Escudo: undefined = sin cambios; '' = quitado; dataURL = nuevo
+  let nuevoLogo;
+  const pintarEscudo = () => {
+    const ent = f.querySelector('[name=entidad]').value;
+    const vista = { ...w, entidad: ent, nombre: f.querySelector('[name=nombre]').value || w.nombre || 'Equipo' };
+    const l = nuevoLogo !== undefined ? nuevoLogo : logoDe(vista);
+    $('#escudo-prev').innerHTML = l ? `<span class="escudo con-logo"><img src="${l}" alt=""></span>` : escudo({ ...vista, escudo: '', entidad: '' });
+    f.querySelector('[data-quitar-escudo]').hidden = !l;
+  };
+  pintarEscudo();
+  f.querySelector('[name=entidad]').addEventListener('input', pintarEscudo);
+  f.querySelector('[data-escudo]').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try { nuevoLogo = await reducirImagen(file, { lado: 320, cuadrado: false, tipo: 'image/png' }); } catch { return aviso('No se pudo leer la imagen', '#c00000'); }
+    pintarEscudo();
+  });
+  f.querySelector('[data-quitar-escudo]').addEventListener('click', () => { nuevoLogo = ''; pintarEscudo(); });
   f.querySelector('[name=color-libre]').addEventListener('input', () => { $$('[name=color]', f).forEach((r) => (r.checked = false)); });
   caja.querySelector('[data-x]').onclick = cerrarModal;
   caja.querySelector('[data-borrar]')?.addEventListener('click', async () => {
@@ -181,6 +211,13 @@ function abrirEquipo(eq) {
     w.temporada = d.get('temporada').trim();
     w.abrev = (d.get('abrev') || '').trim();
     w.entidad = (d.get('entidad') || '').trim();
+    if (nuevoLogo !== undefined) {
+      if (claveEnt(w.entidad)) {
+        if (nuevoLogo) logos[claveEnt(w.entidad)] = nuevoLogo; else delete logos[claveEnt(w.entidad)];
+        await almacen.guardarAjuste('logosEntidad', logos);
+        delete w.escudo;
+      } else w.escudo = nuevoLogo;
+    }
     w.color = d.get('color') || d.get('color-libre');
     Object.assign(eq || w, w);
     const obj = eq || w;
@@ -200,7 +237,7 @@ function pintarVista() {
   $('#equipos').hidden = true;
   $('#club').hidden = false;
   $('#club').style.setProperty('--eq', E.color || '#38c6e8');
-  document.title = `${E.nombre} · Gestión de equipos`;
+  document.title = `${E.nombre} · Futsal Coachdrawer`;
   $('#club-equipo').innerHTML = `${escudo(E)}<b>${esc(E.nombre)}</b><span class="cambiar" aria-hidden="true">⇄</span>`;
   $$('#club-nav [data-vista]').forEach((a) => {
     a.href = `#/${E.id}/${a.dataset.vista}`;
@@ -598,51 +635,59 @@ function horarios(w) {
 }
 
 // Color de las franjas de la hoja: el del equipo, con texto blanco o negro según su claridad.
-function coloresHoja() {
-  const m = /^#?([0-9a-f]{6})$/i.exec(E.color || '');
-  const n = m ? parseInt(m[1], 16) : 0x1f7a3a;
-  const lum = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
-  return `--h:${m ? '#' + m[1] : '#1f7a3a'};--h-tinta:${lum > 0.55 ? '#111' : '#fff'}`;
-}
+const CLASE_FASE = { 'Calentamiento': 'f-cal', 'Parte principal': 'f-pri', 'Vuelta a la calma': 'f-vc' };
 
 function htmlHoja(w) {
   const d = deIso(w.fecha);
   const fecha = `${String(d.getDate()).padStart(2, '0')}-${MESES[d.getMonth()].slice(0, 3)}`;
+  const largo = fechaLarga(w.fecha).replace(/^./, (c) => c.toUpperCase());
   const esp = (w.objEspecificos || '').split('\n').map((x) => x.replace(/^[-•·*]\s*/, '').trim()).filter(Boolean);
   const hs = horarios(w);
-  const filas = FASES.map((fase) => {
+  const total = minutosSesion(w);
+  const fin = aMin(w.hora) != null && total ? aHora(aMin(w.hora) + total) : '';
+  const meta = [largo, w.hora ? (fin ? `${w.hora} – ${fin}` : w.hora) : '', w.lugar].filter(Boolean).map(esc).join('<i></i>');
+  const fases = FASES.map((fase) => {
     const its = w.ejercicios.map((it, i) => [it, i]).filter(([it]) => it.fase === fase);
     if (!its.length) return '';
-    return its.map(([it, i], k) => {
-      const ej = ejercicio(it.ejercicioId);
-      const g = graficoEj(ej);
-      return `<tr>
-        ${k ? '' : `<th class="h-fase" rowspan="${its.length}"><span>${fase}</span></th>`}
-        <td class="h-tiempo"><b>${+it.duracion || 0}'</b>${hs[i] ? `<span>${hs[i].ini}<br>-<br>${hs[i].fin}</span>` : ''}</td>
-        <td class="h-cen">${esc(ej.estructura || '')}</td>
-        <td class="h-cen">${esc(ej.dimensiones || '')}</td>
-        <td class="h-desc"><b>${esc(ej.nombre)}${ej.descripcion ? ':' : ''}</b>${ej.descripcion ? `<div>${esc(ej.descripcion)}</div>` : ''}</td>
-        <td class="h-graf">${g}</td>
-      </tr>`;
-    }).join('');
+    return `<section class="hj-fase ${CLASE_FASE[fase]}">
+      <div class="hj-fase-et"><span>${fase}</span><em>${minFase(w, fase)}′</em></div>
+      <div class="hj-filas">${its.map(([it, i]) => {
+        const ej = ejercicio(it.ejercicioId);
+        const g = graficoEj(ej);
+        return `<div class="hj-fila">
+          <div class="hj-t"><b>${+it.duracion || 0}′</b>${hs[i] ? `<span>${hs[i].ini}</span><span>${hs[i].fin}</span>` : ''}</div>
+          <div class="hj-c">${esc(ej.estructura || '–')}</div>
+          <div class="hj-c">${esc(ej.dimensiones || '–')}</div>
+          <div class="hj-desc"><b>${esc(ej.nombre)}</b>${ej.descripcion ? `<p>${esc(ej.descripcion)}</p>` : ''}</div>
+          <div class="hj-graf">${g || '<span class="hj-sin-g"></span>'}</div>
+        </div>`;
+      }).join('')}</div>
+    </section>`;
   }).join('');
-  return `<article class="hoja" style="${coloresHoja()}">
-    <header class="hoja-cab"><h1>Sesión de entrenamiento</h1><div class="hoja-eq"><b>${esc(E.nombre)}</b><span>${esc(E.temporada || '')}</span></div></header>
-    <table class="hoja-t">
-      <colgroup><col style="width:8%"><col style="width:16%"><col style="width:13%"><col style="width:10%"><col style="width:12%"><col style="width:12%"><col style="width:6%"><col></colgroup>
-      <tr class="h-datos"><th>Fecha:</th><td>${fecha}</td><th>Nº Jugadores:</th><td>${esc(w.nJugadores ?? '')}</td><th>Nº Porteros:</th><td>${esc(w.nPorteros ?? '')}</td><th>Rec:</th><td>${esc(w.rec ?? '')}</td></tr>
-      <tr><th colspan="8" class="h-barra">Objetivos</th></tr>
-      <tr><td colspan="8" class="h-obj"><div class="h-obj-g">
-        <span class="h-et">Objetivos generales:</span><b>${esc(w.objGeneral || '')}</b>
-        <span class="h-et">Objetivos específicos:</span><ul>${esp.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-      </div></td></tr>
-      <tr><th colspan="8" class="h-barra">Contenidos</th></tr>
-    </table>
-    <table class="hoja-c">
-      <colgroup><col class="c-fase"><col class="c-t"><col class="c-e"><col class="c-d"><col class="c-desc"><col class="c-graf"></colgroup>
-      <thead><tr><th class="h-sin"></th><th>Tiempo</th><th>Estruc</th><th>Dim</th><th>Descripción</th><th>Descripción Gráfica</th></tr></thead>
-      <tbody>${filas || '<tr><td colspan="6" class="h-vacia">Sin ejercicios</td></tr>'}</tbody>
-    </table>
+  return `<article class="hoja">
+    <header class="hj-cab">
+      <div class="hj-tit"><h1 class="hoja-titulo">Sesión de<br>entrenamiento</h1><p class="hj-meta">${meta}</p></div>
+      <div class="hj-eq">${escudo(E)}<div><b>${esc(E.nombre)}</b>${E.temporada ? `<span>Temporada ${esc(E.temporada)}</span>` : ''}</div></div>
+    </header>
+    <dl class="hj-datos">
+      <div><dt>Fecha</dt><dd>${fecha}</dd></div>
+      <div><dt>Nº Jugadores</dt><dd>${esc(w.nJugadores || 0)}</dd></div>
+      <div><dt>Nº Porteros</dt><dd>${esc(w.nPorteros || 0)}</dd></div>
+      <div class="${+w.rec ? 'hay-rec' : ''}"><dt>Rec</dt><dd>${esc(w.rec || 0)}</dd></div>
+    </dl>
+    <section class="hj-sec">
+      <h2 class="hj-h">Objetivos</h2>
+      <div class="hj-obj">
+        <div><h3>Generales</h3><p class="hj-gen">${esc(w.objGeneral || '—')}</p></div>
+        <div><h3>Específicos</h3>${esp.length ? `<ul>${esp.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>—</p>'}</div>
+      </div>
+    </section>
+    <section class="hj-sec">
+      <h2 class="hj-h">Contenidos <span>${total}′</span></h2>
+      <div class="hj-col"><span></span><span>Tiempo</span><span>Estruc</span><span>Dim</span><span>Descripción</span><span>Descripción gráfica</span></div>
+      ${fases || '<p class="hj-vacia">Sin ejercicios</p>'}
+    </section>
+    <footer class="hj-pie">${document.querySelector('.logo-mini')?.outerHTML || ''}<span>Futsal Coachdrawer</span></footer>
   </article>`;
 }
 
@@ -1202,6 +1247,7 @@ async function migrar() {
 (async () => {
   try {
     equipos = await almacen.todos('equipos');
+    logos = (await almacen.leerAjuste('logosEntidad').catch(() => null)) || {};
     if (!equipos.length) await migrar();
   } catch (e) {
     $('#equipos').hidden = false;

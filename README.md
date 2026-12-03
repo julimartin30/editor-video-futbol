@@ -1,4 +1,4 @@
-# Gestión de equipos
+# Futsal Coachdrawer · gestión de equipos
 
 Aplicación web para el cuerpo técnico: calendario del equipo, sesiones de entrenamiento, plantilla, planificación semanal, catálogo de ejercicios y análisis de vídeo de los partidos.
 
@@ -6,13 +6,17 @@ Aplicación web para el cuerpo técnico: calendario del equipo, sesiones de entr
 
 Funciona entera en el navegador. No hay servidor ni cuentas, y **los vídeos no se suben a ningún sitio**.
 
+## Diseño
+
+Imagen de marca **Futsal Coachdrawer**: fondo hueso, tinta negra y rojo de pista; rotulación Archivo extendida y negra para la marca y los títulos, Archivo y Archivo Narrow para el resto (`css/marca.css`).
+
 ## Cómo se organiza
-1. **Elige equipo.** La primera pantalla muestra tus equipos (escudo, nombre y categoría), agrupados por **entidad** (club). Con «Nuevo equipo» das de alta otro; con ✎ cambias su nombre, categoría, temporada, entidad, abreviatura o color. Los equipos de la misma entidad comparten jugadores: se pueden añadir a las convocatorias y a los cortes del análisis de vídeo («＋ Otro» junto a los jugadores del corte).
+1. **Elige equipo.** La primera pantalla muestra tus equipos (escudo, nombre y categoría), agrupados por **entidad** (club), cada uno con el **escudo de su entidad**. Con «Nuevo equipo» das de alta otro; con ✎ cambias su nombre, categoría, temporada, entidad, escudo de la entidad (se sube una vez y lo usan todos sus equipos), abreviatura o color. Los equipos de la misma entidad comparten jugadores: se pueden añadir a las convocatorias y a los cortes del análisis de vídeo («＋ Otro» junto a los jugadores del corte).
 1. **Elige equipo.** La primera pantalla muestra tus equipos (escudo, nombre y categoría). Con «Nuevo equipo» das de alta otro; con ✎ cambias su nombre, categoría, temporada o color.
 2. **Calendario.** Al entrar en un equipo se abre su calendario mensual. A la izquierda de cada semana está su número: púlsalo para ir a esa semana.
 3. **Botón ＋** (abajo a la derecha, también al pulsar un día): añade un evento.
    - **Partido**: rival, local o visitante, competición, lugar, resultado y notas. Desde el partido puedes crear o abrir su **análisis de vídeo**.
-   - **Entrenamiento**: se ve como una **hoja de sesión** (fecha, nº de jugadores, nº de porteros y jugadores en recuperación; objetivos generales y específicos; y contenidos con tiempo y horario, estructura, dimensiones, descripción y descripción gráfica), agrupada en **Calentamiento**, **Parte principal** y **Vuelta a la calma**. Se imprime o se guarda en PDF con «Imprimir / PDF». Con «Editar sesión» se añaden ejercicios a cada fase, del catálogo o nuevos, se ordenan con ↑ ↓ y se ajustan sus minutos; los horarios se calculan desde la hora de inicio y la duración de la sesión es la suma de los tiempos de las tareas.
+   - **Entrenamiento**: se ve como una **hoja de sesión** con la imagen de Futsal Coachdrawer (cabecera con el equipo y su escudo; fecha, nº de jugadores, nº de porteros y jugadores en recuperación; objetivos generales y específicos; y contenidos con tiempo y horario, estructura, dimensiones, descripción y descripción gráfica), agrupada en **Calentamiento**, **Parte principal** y **Vuelta a la calma**. Se imprime o se guarda en PDF con «Imprimir / PDF». Con «Editar sesión» se añaden ejercicios a cada fase, del catálogo o nuevos, se ordenan con ↑ ↓ y se ajustan sus minutos; los horarios se calculan desde la hora de inicio y la duración de la sesión es la suma de los tiempos de las tareas.
    - **Convocatoria** (entrenamientos y partidos; en el entrenamiento es lo primero que se rellena, con fecha, hora de inicio, citación e instalación, y de ella salen el nº de jugadores, porteros y «Rec» de la hoja; cualquier convocado se puede marcar como «Rec»): hora de citación (por defecto, la de inicio en entrenamientos y 1 h 30 min antes en partidos), encabezado y jugadores convocados con sus fichas (también de otros equipos de la misma **entidad**, que salen con la abreviatura del equipo, por ejemplo «(Jdh)»). «Texto para WhatsApp» genera el mensaje con el formato habitual (fecha, pabellón, citación, porteros, jugadores y las indicaciones fijas del club; en partidos también rival, hora de inicio y jornada), listo para copiar, compartir o abrir en WhatsApp.
    - **Pliegues**: peso y suma de pliegues de cada jugador.
 4. **Menú lateral**:

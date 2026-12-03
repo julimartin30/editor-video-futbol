@@ -4,19 +4,19 @@
    solo para el tiempo. El panel de análisis es la pizarra táctica.
    ===================================================================== */
 :root {
-  --pista: #0d2236;
-  --pista-media: #12304a;
-  --pista-clara: #1a3d5c;
-  --pista-alta: #224b6f;
-  --raya: #2e5474;
-  --raya-viva: #4a7598;
-  --pintura: #f1f4f7;
-  --pintura-2: #a9bdd1;
-  --pintura-3: #7591ad;
-  --marcador: #ffb627;
-  --peligro: #ff6b5e;
+  /* Imagen de marca Futsal Coachdrawer: hueso, tinta negra, rojo de pista */
+  --pista: #e8e6e2;        /* fondo hueso */
+  --pista-media: #ffffff;  /* superficies (papel) */
+  --pista-clara: #f3f1ee;  /* hover y campos */
+  --pista-alta: #dcd8d2;   /* fondos de foto, selección suave */
+  --raya: #bdb7af;         /* trazo fino */
+  --raya-viva: #000000;    /* trazo de marca */
+  --pintura: #000000;      /* tinta */
+  --pintura-2: #5c5852;
+  --pintura-3: #8a847c;
+  --marcador: #c00000;     /* rojo de pista */
+  --peligro: #c00000;
 
-  /* Compatibilidad con los nombres anteriores */
   --fondo: var(--pista);
   --panel: var(--pista-media);
   --panel-2: var(--pista-clara);
@@ -26,13 +26,14 @@
   --tinta-2: var(--pintura-2);
   --tinta-3: var(--pintura-3);
   --acento: var(--marcador);
-  --acento-tinta: #241500;
+  --acento-tinta: #ffffff;
 
-  --texto: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --estrecha: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
-  --marcador-letra: 'Big Shoulders Display', 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  --radio: 4px;
-  color-scheme: dark;
+  --texto: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --estrecha: 'Archivo Narrow', 'Arial Narrow', system-ui, sans-serif;
+  --marcador-letra: 'Archivo', 'Arial Black', system-ui, sans-serif;
+  --ancha: 'Archivo', 'Arial Black', system-ui, sans-serif; /* usar con font-stretch: 125% y peso 900 */
+  --radio: 3px;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -73,7 +74,7 @@ kbd {
 .btn:disabled { opacity: .4; cursor: default; }
 /* Acción principal: pintada como una línea de la pista */
 .btn.prim, .barra-dibujo button.prim { background: var(--pintura); border-color: var(--pintura); color: var(--pista); }
-.btn.prim:hover, .barra-dibujo button.prim:hover { background: #fff; border-color: #fff; }
+.btn.prim:hover, .barra-dibujo button.prim:hover { background: var(--marcador); border-color: var(--marcador); color: #fff; }
 .btn.peligro { color: var(--peligro); }
 .btn.peligro:hover { border-color: var(--peligro); background: color-mix(in srgb, var(--peligro) 10%, transparent); }
 .btn.peq { min-height: 28px; padding: 0 10px; font-size: 13.5px; }
@@ -341,7 +342,7 @@ h4.grupo-c .btn { margin-left: auto; }
   background: color-mix(in srgb, var(--c) 30%, #000) center/cover;
   box-shadow: inset 0 -3px 0 var(--c);
 }
-.mini em { position: absolute; right: 3px; top: 3px; padding: 0 4px; border-radius: 2px; background: rgba(13, 34, 54, .85); font: 700 12px/1.4 var(--marcador-letra); font-style: normal; }
+.mini em { position: absolute; right: 3px; top: 3px; padding: 0 4px; border-radius: 2px; background: rgba(0, 0, 0, .78); color: #fff; font: 700 12px/1.4 var(--marcador-letra); font-style: normal; }
 .corte-nombre { flex: 1; min-width: 0; font: 700 16px/1.15 var(--estrecha); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .orden { display: flex; gap: 2px; }
 
@@ -430,7 +431,7 @@ details.sec .anotaciones { margin-bottom: 8px; }
 .lista-items .corte { background: var(--pista-media); }
 
 /* ---------- Ventanas ---------- */
-.modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(6, 17, 28, .72); }
+.modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .45); }
 .modal-caja {
   width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 22px;
   border-radius: 6px; background: var(--pista-media); border: 1.5px solid var(--raya-viva); box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
