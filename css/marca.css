@@ -16,19 +16,50 @@
 .cal-mes span { color: var(--marcador); }
 h3, h4, h5 { font-family: var(--estrecha); }
 
-/* ---------- Pantalla de equipos: el lockup de la marca ---------- */
-.equipos-cab { display: block; padding: 48px 24px 28px; text-align: center; }
-.equipos-cab .marca-lockup {
-  font-family: var(--ancha); font-weight: 900; font-stretch: 125%; line-height: .9;
-  display: grid; justify-items: center; gap: clamp(10px, 2vw, 22px); margin: 0 auto; width: fit-content;
-  color: var(--pintura);
+/* ---------- Portada: el pabellón en penumbra y la pizarra viva ---------- */
+.portada { --p: 0; --s: 0; position: relative; height: 300vh; background: #000; color: #fff; }
+.portada-fija { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; }
+.portada-img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 64% 100%;
+  transform: scale(calc(1.03 + .09 * var(--p))); transform-origin: 64% 70%;
+  filter: brightness(calc(.62 - .3 * var(--s))) saturate(.8) contrast(1.05);
 }
-.marca-futsal { font-size: clamp(48px, 9.4vw, 124px); }
-.marca-coach { font-size: clamp(26px, 5.6vw, 78px); }
-.logo-marca { width: clamp(74px, 11vw, 132px); height: auto; }
+/* Muy ensombrecida: viñeta y fundido a negro abajo */
+.portada-sombra {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 42%, rgba(0, 0, 0, .25), rgba(0, 0, 0, .82) 78%),
+    linear-gradient(rgba(0, 0, 0, .45), transparent 30%, transparent 62%, #000 100%);
+}
+.portada-lockup {
+  position: relative; z-index: 1; margin: 0; display: grid; justify-items: center; gap: clamp(10px, 2vh, 22px);
+  font-family: var(--ancha); font-weight: 900; font-stretch: 125%; line-height: .9; color: #fff;
+}
+.marca-futsal { font-size: clamp(46px, 9.4vw, 124px); }
+.marca-coach { font-size: clamp(25px, 5.6vw, 78px); }
+.marca-futsal, .marca-coach, .portada-lockup .marca-by { opacity: calc(1 - 1.4 * var(--s)); }
+.marca-futsal { transform: translateY(calc(var(--s) * -18vh)); }
+.marca-coach, .portada-lockup .marca-by { transform: translateY(calc(var(--s) * 18vh)); }
 .marca-by {
   justify-self: end; margin-top: calc(-1 * clamp(8px, 1.6vw, 18px));
   font: 400 clamp(15px, 2vw, 26px)/1 var(--texto); font-stretch: 100%; text-transform: none; letter-spacing: .01em;
+}
+.pizarra-viva {
+  --h0: clamp(104px, 17vh, 168px); --h1: min(78vh, 118vw);
+  display: block; height: calc(var(--h0) + (var(--h1) - var(--h0)) * var(--s)); width: auto; aspect-ratio: 100 / 130;
+  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, .6));
+}
+.portada-baja {
+  position: absolute; z-index: 1; left: 50%; bottom: 26px; transform: translateX(-50%);
+  display: grid; justify-items: center; gap: 2px; color: #fff; text-decoration: none;
+  font: 600 14px var(--estrecha); letter-spacing: .04em; opacity: calc(.85 - 8 * var(--p));
+}
+.portada-baja svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 2; animation: baja 1.6s ease-in-out infinite; }
+@keyframes baja { 50% { transform: translateY(6px); } }
+.equipos-cuerpo { padding-top: 36px; }
+@media (prefers-reduced-motion: reduce) {
+  .portada { height: 100vh; height: 100svh; }
+  .portada-baja svg { animation: none; }
 }
 .equipos-cuerpo h2 { border-top: 2px solid var(--pintura); font: 800 22px var(--texto); }
 .entidad-t { color: var(--pintura); font: 700 15px var(--estrecha); text-transform: none; letter-spacing: 0; display: flex; align-items: center; gap: 10px; }
@@ -110,7 +141,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--pintura); outlin
 .lateral { border-left: 2px solid var(--pintura); }
 
 @media (max-width: 760px) {
-  .equipos-cab { padding: 32px 16px 20px; }
   .club-marca { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

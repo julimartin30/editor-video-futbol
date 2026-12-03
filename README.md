@@ -10,6 +10,8 @@ Funciona entera en el navegador. No hay servidor ni cuentas, y **los vídeos no 
 
 Imagen de marca **Futsal Coachdrawer**: fondo hueso, tinta negra y rojo de pista; rotulación Archivo extendida y negra para la marca y los títulos, Archivo y Archivo Narrow para el resto (`css/marca.css`).
 
+**Portada**: al abrir la app se ve el pabellón en penumbra (`img/pabellon.svg`, ilustración vectorial: parquet, portería, grada vacía y un jugador a contraluz pisando el balón) con el título. Al deslizar, la pizarra del logotipo crece y sus fichas juegan la jugada (`js/portada.js`); al seguir, la portada queda atrás y aparece «Elige equipo». Con «reducir movimiento» activado en el sistema, la portada se muestra quieta. Para usar una foto real basta con cambiar la imagen de `.portada-img` en `index.html`.
+
 ## Cómo se organiza
 1. **Elige equipo.** La primera pantalla muestra tus equipos (escudo, nombre y categoría), agrupados por **entidad** (club), cada uno con el **escudo de su entidad**. Con «Nuevo equipo» das de alta otro; con ✎ cambias su nombre, categoría, temporada, entidad, escudo de la entidad (se sube una vez y lo usan todos sus equipos), abreviatura o color. Los equipos de la misma entidad comparten jugadores: se pueden añadir a las convocatorias y a los cortes del análisis de vídeo («＋ Otro» junto a los jugadores del corte).
 1. **Elige equipo.** La primera pantalla muestra tus equipos (escudo, nombre y categoría). Con «Nuevo equipo» das de alta otro; con ✎ cambias su nombre, categoría, temporada o color.

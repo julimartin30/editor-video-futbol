@@ -1,14 +1,14 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen } from './almacen.js?v=2026-12-03.8';
-import { $, $$, esc, uid } from './util.js?v=2026-12-03.8';
+import { almacen } from './almacen.js?v=2026-12-03.9';
+import { $, $$, esc, uid } from './util.js?v=2026-12-03.9';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad,
-} from './ui.js?v=2026-12-03.8';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.8';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.8';
+} from './ui.js?v=2026-12-03.9';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.9';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.9';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -115,6 +115,7 @@ async function cargarEquipo(eq) {
 // Selección de equipo
 // ---------------------------------------------------------------------------
 function mostrarEquipos() {
+  const volviendo = !!E; // al volver de un equipo se va directo a «Elige equipo», sin la portada
   E = null;
   $('#club').hidden = true;
   $('#equipos').hidden = false;
@@ -136,6 +137,9 @@ function mostrarEquipos() {
   $('#lista-equipos').innerHTML = lista.length > 1 || lista[0]?.[0]
     ? lista.map(([k, g]) => `<h3 class="entidad-t">${esc(k ? g.nombre : 'Sin entidad')}</h3>${g.eqs.map(tarjeta).join('')}`).join('') + `<h3 class="entidad-t"></h3>${nuevo}`
     : equipos.map(tarjeta).join('') + nuevo;
+  if (volviendo) requestAnimationFrame(() => $('#elige').scrollIntoView());
+  else if (!$('#equipos').dataset.visto) scrollTo(0, 0);
+  $('#equipos').dataset.visto = '1';
 }
 
 $('#lista-equipos').addEventListener('click', (e) => {

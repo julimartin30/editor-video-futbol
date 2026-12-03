@@ -11,38 +11,48 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&family=Archivo+Narrow:wght@500;600;700&display=swap">
   <meta http-equiv="Cache-Control" content="no-cache">
-  <link rel="stylesheet" href="css/editor.css?v=2026-12-03.8">
-  <link rel="stylesheet" href="css/club.css?v=2026-12-03.8">
-  <link rel="stylesheet" href="css/marca.css?v=2026-12-03.8">
+  <link rel="stylesheet" href="css/editor.css?v=2026-12-03.9">
+  <link rel="stylesheet" href="css/club.css?v=2026-12-03.9">
+  <link rel="stylesheet" href="css/marca.css?v=2026-12-03.9">
 </head>
 <body>
 
 <!-- ============ Selección de equipo ============ -->
 <section id="equipos" class="equipos" hidden>
-  <header class="equipos-cab">
-    <h1 class="marca-lockup" aria-label="Futsal Coachdrawer, by Julimartin">
-      <span class="marca-futsal">Futsal</span>
-      <svg class="logo-marca" viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <rect x="3" y="8" width="94" height="119" fill="#fff" stroke="#000" stroke-width="3"/>
-  <rect x="13" y="20" width="74" height="97" fill="#c00000" stroke="#000" stroke-width="3"/>
-  <g fill="none" stroke="#000" stroke-width="3">
-    <path d="M13 68.5h74"/><circle cx="50" cy="68.5" r="10"/>
-    <path d="M31 20v14h38V20M43 20v6h14v-6M43 34a7 7 0 0 0 14 0"/>
-    <path d="M31 117v-14h38v14M43 117v-6h14v6M43 103a7 7 0 0 1 14 0"/>
-  </g>
-  <rect x="30" y="3" width="40" height="13" rx="3" fill="#fff" stroke="#000" stroke-width="3"/>
-  <g fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="27" cy="47" r="3.6"/><circle cx="74" cy="71" r="3.6"/><circle cx="31" cy="106" r="3.6"/>
-    <path d="M62.5 48.5l5 5M67.5 48.5l-5 5M47.5 66l5 5M52.5 66l-5 5"/>
-    <path d="M60 63Q53 51 39 47.5"/><path d="M42.5 44.5l-4 3 4.5 2.5"/>
-    <path d="M37 101Q44 85 62 79"/><path d="M57.5 77.5l5 1.5-2.5 4.5"/>
-  </g>
-</svg>
-      <span class="marca-coach">Coachdrawer</span>
-      <span class="marca-by">by Julimartin</span>
-    </h1>
+  <header class="portada" id="portada">
+    <div class="portada-fija">
+      <img class="portada-img" src="img/pabellon.svg?v=2026-12-03.9" alt="">
+      <div class="portada-sombra"></div>
+      <h1 class="marca-lockup portada-lockup" aria-label="Futsal Coachdrawer, by Julimartin">
+        <span class="marca-futsal">Futsal</span>
+        <svg class="pizarra-viva" id="pizarra-viva" viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="3" y="8" width="94" height="119" fill="#fff" stroke="#000" stroke-width="3"/>
+          <rect x="13" y="20" width="74" height="97" fill="#c00000" stroke="#000" stroke-width="3"/>
+          <g fill="none" stroke="#000" stroke-width="3">
+            <path d="M13 68.5h74"/><circle cx="50" cy="68.5" r="10"/>
+            <path d="M31 20v14h38V20M43 20v6h14v-6M43 34a7 7 0 0 0 14 0"/>
+            <path d="M31 117v-14h38v14M43 117v-6h14v6M43 103a7 7 0 0 1 14 0"/>
+          </g>
+          <rect x="30" y="3" width="40" height="13" rx="3" fill="#fff" stroke="#000" stroke-width="3"/>
+          <g fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+            <path id="pv-fa" d="M60 63Q53 51 39 47.5"/><path id="pv-fa-p" d="M42.5 44.5l-4 3 4.5 2.5"/>
+            <path id="pv-fb" d="M37 101Q44 85 62 79"/><path id="pv-fb-p" d="M57.5 77.5l5 1.5-2.5 4.5"/>
+            <path id="pv-pase" d="M62 79L62 79" stroke-width="1.6" stroke-dasharray="2.6 2.2" opacity="0"/>
+            <g id="pv-o1" transform="translate(31 106)"><circle r="3.6"/></g>
+            <g id="pv-o2" transform="translate(74 71)"><circle r="3.6"/></g>
+            <g id="pv-o3" transform="translate(27 47)"><circle r="3.6"/></g>
+            <g id="pv-x1" transform="translate(65 51)"><path d="M-2.5 -2.5l5 5M2.5 -2.5l-5 5"/></g>
+            <g id="pv-x2" transform="translate(50 68.5)"><path d="M-2.5 -2.5l5 5M2.5 -2.5l-5 5"/></g>
+          </g>
+          <g id="pv-balon" transform="translate(34.5 103.5)"><circle r="2.1" fill="#fff" stroke="#000" stroke-width=".9"/></g>
+        </svg>
+        <span class="marca-coach">Coachdrawer</span>
+        <span class="marca-by">by Julimartin</span>
+      </h1>
+      <a class="portada-baja" href="#elige"><span>Desliza</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
+    </div>
   </header>
-  <div class="equipos-cuerpo">
+  <div class="equipos-cuerpo" id="elige">
     <h2>Elige equipo</h2>
     <div id="lista-equipos" class="lista-equipos"></div>
   </div>
@@ -191,6 +201,7 @@
 <div id="toast-global" class="toast toast-global" hidden></div>
 <div id="modal" class="modal" hidden><div class="modal-caja" id="modal-caja" role="dialog" aria-modal="true"></div></div>
 
-<script type="module" src="js/club.js?v=2026-12-03.8"></script>
+<script type="module" src="js/portada.js?v=2026-12-03.9"></script>
+<script type="module" src="js/club.js?v=2026-12-03.9"></script>
 </body>
 </html>
