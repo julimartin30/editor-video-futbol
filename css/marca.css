@@ -193,3 +193,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--pintura); outlin
 @media (max-width: 900px) {
   .club-nav a.activa { border-bottom-color: var(--pintura); }
 }
+@media (max-width: 640px) {
+  /* Calendario en el móvil: pastillas de color sólido con el icono del tipo */
+  .cal .ev, .cal .ev:hover, .cal .ev-partido { background: var(--c); border-radius: 5px; }
+}

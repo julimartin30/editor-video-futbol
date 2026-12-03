@@ -1,7 +1,7 @@
 // Exporta uno o varios cortes a un archivo de vídeo, con los dibujos y pausas incrustados.
 // Se graba en tiempo real con MediaRecorder: tarda lo mismo que dura el resultado.
-import { dibujarFormas } from './dibujo.js?v=2026-12-03.16';
-import { evento, fmt } from './util.js?v=2026-12-03.16';
+import { dibujarFormas } from './dibujo.js?v=2026-12-03.17';
+import { evento, fmt } from './util.js?v=2026-12-03.17';
 
 const TIPOS = [
   'video/mp4;codecs=avc1.42E01E,mp4a.40.2',

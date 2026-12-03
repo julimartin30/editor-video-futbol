@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-03.16';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-03.16';
-import { deducir as repoGitHub } from './github.js?v=2026-12-03.16';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-03.16';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-03.17';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-03.17';
+import { deducir as repoGitHub } from './github.js?v=2026-12-03.17';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-03.17';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-03.16';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.16';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.16';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-03.16';
+} from './ui.js?v=2026-12-03.17';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.17';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.17';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-03.17';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -314,11 +314,36 @@ function htmlCalendario() {
           return `<div class="cal-dia${f < primero || f > ultimo ? ' fuera' : ''}${f === h ? ' hoy' : ''}" data-fecha="${f}">
             <span class="cal-num">${deIso(f).getDate()}</span>
             <div class="cal-evs">${eventosDe(f).map((ev) => `<button type="button" class="ev ev-${ev.tipo}" data-ev="${ev.id}" style="--c:${TIPOS_EV[ev.tipo].color}" title="${esc(TIPOS_EV[ev.tipo].nombre + ' · ' + tituloEv(ev))}">
-              ${ev.hora ? `<b>${esc(ev.hora)}</b>` : ''}<span>${esc(tituloEv(ev))}</span>${ev.tipo === 'partido' && resultado(ev) ? `<em>${resultado(ev)}</em>` : ''}</button>`).join('')}</div>
+              <i class="ev-ic" aria-hidden="true">${ICONO_EV[ev.tipo]}</i>${ev.hora ? `<b>${esc(ev.hora)}</b>` : ''}<span>${esc(tituloEv(ev))}</span>${ev.tipo === 'partido' && resultado(ev) ? `<em>${resultado(ev)}</em>` : ''}</button>`).join('')}</div>
           </div>`;
         }).join('')}`).join('')}
-    </div>`;
+    </div>
+    ${htmlAgenda(primero, ultimo)}`;
 }
+
+// En el móvil, debajo del mes: los eventos día a día con todos sus datos.
+function htmlAgenda(primero, ultimo) {
+  const h = hoy();
+  const dias = [...new Set(eventos.filter((ev) => ev.fecha >= primero && ev.fecha <= ultimo).map((ev) => ev.fecha))].sort();
+  if (!dias.length) return `<section class="agenda"><p class="nota-vacia">No hay eventos en ${MESES[mes.m]}. Toca un día para añadir uno.</p></section>`;
+  return `<section class="agenda" aria-label="Eventos de ${MESES[mes.m]}">
+    ${dias.map((f) => {
+      const d = deIso(f);
+      return `<div class="ag-dia${f === h ? ' hoy' : ''}${f < h ? ' pasado' : ''}" id="ag-${f}">
+        <div class="ag-fecha"><b>${d.getDate()}</b><span>${DIAS[(d.getDay() + 6) % 7].slice(0, 3)}</span></div>
+        <div class="ag-evs">${eventosDe(f).map((ev) => {
+          const t = TIPOS_EV[ev.tipo], r = ev.tipo === 'partido' && resultado(ev);
+          return `<button type="button" class="ag-ev" data-ev="${ev.id}" style="--c:${t.color}">
+            <i class="ag-ic" aria-hidden="true">${ICONO_EV[ev.tipo]}</i>
+            <span class="ag-txt"><small>${t.nombre}${ev.hora ? ' · ' + esc(horaCorta(ev.hora)) : ''}</small><b>${esc(tituloEv(ev))}</b>${ev.lugar ? `<small>${esc(ev.lugar)}</small>` : ''}</span>
+            ${r ? `<em>${r}</em>` : ''}
+          </button>`;
+        }).join('')}</div>
+      </div>`;
+    }).join('')}
+  </section>`;
+}
+const enMovil = () => matchMedia('(max-width: 640px)').matches;
 
 // ---------------------------------------------------------------------------
 // Plantilla
@@ -1441,7 +1466,16 @@ vistaEl.addEventListener('click', (e) => {
     filtroEj.tipo = filtroEj.tipo === b.dataset.fejTipo ? '' : b.dataset.fejTipo;
     return pintarVista();
   }
-  if (b.dataset.fecha && !t.closest('.ev')) return elegirTipo(b.dataset.fecha);
+  if (b.dataset.fecha && !t.closest('.ev')) {
+    // En el móvil, tocar un día con eventos lleva a ese día en la agenda.
+    const ag = enMovil() && document.getElementById('ag-' + b.dataset.fecha);
+    if (ag) {
+      ag.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      ag.classList.remove('destacado'); void ag.offsetWidth; ag.classList.add('destacado');
+      return;
+    }
+    return elegirTipo(b.dataset.fecha);
+  }
 });
 
 vistaEl.addEventListener('input', (e) => {

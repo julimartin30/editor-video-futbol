@@ -314,8 +314,13 @@
   .cal { grid-template-columns: 26px repeat(7, minmax(0, 1fr)); grid-template-rows: auto repeat(var(--filas), minmax(78px, auto)); min-height: 0; }
   .cal-dia { padding: 3px; }
   .cal-num { font-size: 14px; }
-  .ev { padding: 0; height: 7px; border-left: 0; border-radius: 4px; background: var(--c); }
+  .cal { grid-template-rows: auto repeat(var(--filas), minmax(64px, auto)); }
+  .cal-evs { gap: 2px; }
+  /* Cada evento, una pastilla del color de su tipo con su icono */
+  .ev { justify-content: center; align-items: center; height: 20px; padding: 0; border-left: 0; border-radius: 5px; background: var(--c); }
   .ev > * { display: none; }
+  .ev > .ev-ic { display: grid; place-items: center; }
+  .ev-ic svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
   .rejilla-3, .rejilla-2 { grid-template-columns: minmax(0, 1fr); }
   .rejilla-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .span-2, .span-3 { grid-column: auto; }
@@ -593,3 +598,29 @@ a.btn { text-decoration: none; }
 .cj-txt small { font: 500 13px var(--estrecha); color: var(--pintura-3); }
 .cj-txt em { font: 500 13.5px/1.3 var(--estrecha); font-style: normal; color: var(--pintura-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 600px) { .cj-mini { width: 72px; } }
+
+/* Agenda del mes (solo en el móvil, debajo del calendario) */
+.ev-ic { display: none; }
+.agenda { display: none; gap: 0; margin-top: 14px; border-top: 1.5px solid var(--raya); }
+.agenda > .nota-vacia { padding: 14px 2px; }
+.ag-dia { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--raya); scroll-margin: 80px; }
+.ag-dia.pasado { opacity: .62; }
+.ag-fecha { display: grid; justify-items: center; align-content: start; padding-top: 4px; }
+.ag-fecha b { font: 700 22px/1 var(--marcador-letra); color: var(--pintura); }
+.ag-fecha span { font: 600 12.5px var(--estrecha); color: var(--pintura-3); text-transform: uppercase; letter-spacing: .04em; }
+.ag-dia.hoy .ag-fecha b { padding: 3px 6px; border-radius: 6px; background: var(--marcador); color: var(--pista); }
+.ag-evs { display: grid; gap: 6px; min-width: 0; }
+.ag-ev {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 8px 10px; border-radius: 10px; cursor: pointer; text-align: left;
+  border: 0; border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 12%, var(--pista-media)); color: var(--pintura);
+}
+.ag-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--c); }
+.ag-ic svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+.ag-txt { flex: 1; display: grid; min-width: 0; }
+.ag-txt b { font: 700 16.5px/1.2 var(--estrecha); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-txt small { font: 500 13.5px/1.25 var(--estrecha); color: var(--pintura-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-ev em { flex: none; font: 700 18px var(--marcador-letra); font-style: normal; }
+.ag-dia.destacado { animation: ag-destaca 1.4s ease-out; }
+@keyframes ag-destaca { 0%, 35% { background: color-mix(in srgb, var(--marcador) 14%, transparent); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .ag-dia.destacado { animation: none; outline: 2px solid var(--marcador); } }
+@media (max-width: 640px) { .agenda { display: grid; } }
