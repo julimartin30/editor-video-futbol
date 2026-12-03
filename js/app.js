@@ -1,9 +1,9 @@
-import { almacen } from './almacen.js?v=2026-12-03.5';
-import { dibujarFormas, EditorDibujo, rectContenido } from './dibujo.js?v=2026-12-03.5';
-import { exportarVideo, puedeExportar, formasVisibles, duracionTotal } from './exportar.js?v=2026-12-03.5';
-import { iniciarDivisores } from './divisores.js?v=2026-12-03.5';
-import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo } from './util.js?v=2026-12-03.5';
-import { modal, abrirModal, cerrarModal, pedirTexto, POSICIONES, ordenDorsal, avatarJug, reducirImagen } from './ui.js?v=2026-12-03.5';
+import { almacen } from './almacen.js?v=2026-12-03.6';
+import { dibujarFormas, EditorDibujo, rectContenido } from './dibujo.js?v=2026-12-03.6';
+import { exportarVideo, puedeExportar, formasVisibles, duracionTotal } from './exportar.js?v=2026-12-03.6';
+import { iniciarDivisores } from './divisores.js?v=2026-12-03.6';
+import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo } from './util.js?v=2026-12-03.6';
+import { modal, abrirModal, cerrarModal, pedirTexto, POSICIONES, ordenDorsal, avatarJug, reducirImagen } from './ui.js?v=2026-12-03.6';
 
 // ---------------------------------------------------------------------------
 // Panel por defecto: [nombre, color, tecla, grupo, segundos antes, segundos después, modo]
@@ -21,7 +21,7 @@ const PANEL_DEFECTO = [
   ['Incorporaciones de portero', COLOR_GRUPO['Situaciones especiales'], '8', 'Situaciones especiales', 8, 6],
 ];
 const VERSION_PANEL = 3;
-const VERSION_APP = '2026-12-03.5'; // cambiar también los ?v= de index.html y de los import al publicar
+const VERSION_APP = '2026-12-03.6'; // cambiar también los ?v= de index.html y de los import al publicar
 
 const panelPorDefecto = () =>
   PANEL_DEFECTO.map(([nombre, color, tecla, grupo, antes, despues, modo]) => ({
@@ -50,6 +50,7 @@ let pestana = 'cortes';
 let plantilla = []; // jugadores del equipo abierto (equipo.jugadores)
 let equipo = null; // equipo abierto
 let alGuardarEquipo = () => {};
+let jugadoresEntidad = () => []; // [{ j, eq, abrev }] de otros equipos de la misma entidad
 let alCerrarAnalisis = () => {};
 const secAbiertas = new Set(['recorte']); // secciones desplegadas del editor de corte
 let clipAbierto = null;
@@ -109,6 +110,7 @@ function normalizar(p) {
   p.clips ||= [];
   migrarPanel(p);
   p.listas ||= [];
+  p.invitados ||= []; // jugadores de otros equipos de la entidad añadidos a este análisis
   for (const c of p.clips) { c.anotaciones ||= []; c.nota ||= ''; c.nombre ||= ''; c.jugadores ||= []; }
   for (const k of p.panel) { k.modo ||= 'rapido'; k.grupo ||= 'Acciones'; }
   unificarColores(p.panel);
@@ -218,8 +220,9 @@ export async function crearAnalisis(nombre, extra = {}) {
 }
 
 // La gestión del equipo llama a esto al entrar en «Análisis de vídeo».
-export function mostrarAnalisis(eq, { guardarEquipo, alCerrar } = {}) {
+export function mostrarAnalisis(eq, { guardarEquipo, alCerrar, jugadoresEntidad: je } = {}) {
   equipo = eq;
+  jugadoresEntidad = je || (() => []);
   plantilla = eq.jugadores;
   if (guardarEquipo) alGuardarEquipo = guardarEquipo;
   if (alCerrar) alCerrarAnalisis = alCerrar;
@@ -297,7 +300,7 @@ $('#nombre-proyecto').addEventListener('input', (e) => { P.nombre = e.target.val
 
 $('#btn-exportar-json').addEventListener('click', () => {
   const usados = new Set(P.clips.flatMap((c) => c.jugadores));
-  const datos = { ...P, plantilla: plantilla.filter((j) => !j.baja || usados.has(j.id)) };
+  const datos = { ...P, plantilla: [...plantilla.filter((j) => !j.baja || usados.has(j.id)), ...P.invitados.map(externo).filter(Boolean).map((x) => x.j)] };
   const blob = new Blob([JSON.stringify(datos, null, 1)], { type: 'application/json' });
   descargar(blob, `analisis_${nombreArchivo(P.nombre)}.json`);
 });
@@ -954,7 +957,8 @@ function abrirEditorPanel() {
 // ---------------------------------------------------------------------------
 // Plantilla del equipo (común a todos los análisis)
 // ---------------------------------------------------------------------------
-const jugador = (id) => plantilla.find((j) => j.id === id) || { id, dorsal: '?', nombre: '(jugador borrado)', baja: true };
+const externo = (id) => jugadoresEntidad().find((x) => x.j.id === id);
+const jugador = (id) => plantilla.find((j) => j.id === id) || externo(id)?.j || { id, dorsal: '?', nombre: '(jugador borrado)', baja: true };
 const jugadoresActivos = () => plantilla.filter((j) => !j.baja);
 const etiquetaJug = (j) => `${j.dorsal ? j.dorsal + ' · ' : ''}${j.nombre}`;
 function guardarPlantilla() {
@@ -1125,16 +1129,22 @@ function htmlCortes() {
 // ---------------------------------------------------------------------------
 function htmlJugadoresCorte(c) {
   const sel = c.jugadores.map(jugador);
-  const disponibles = [...jugadoresActivos(), ...sel.filter((j) => j.baja)].sort(ordenDorsal);
+  const inv = P.invitados.map(externo).filter(Boolean);
+  const abrev = new Map(inv.map((x) => [x.j.id, x.abrev]));
+  const disponibles = [...jugadoresActivos(), ...sel.filter((j) => j.baja)].sort(ordenDorsal).concat(inv.map((x) => x.j).sort(ordenDorsal));
+  const otros = jugadoresEntidad().filter((x) => !P.invitados.includes(x.j.id));
+  const equiposOtros = [...new Set(otros.map((x) => x.eq))];
   return `
     <section class="ed-jug">
       <div class="ed-jug-cab"><span>Jugadores</span> <span class="cuenta" id="n-jug">${sel.length || ''}</span>
         <span class="espacio"></span>
         <button type="button" class="btn peq" data-acc="limpiar-jug" ${sel.length ? '' : 'hidden'}>Quitar todos</button>
+        ${equiposOtros.length ? `<select class="sel-inv" data-invitar aria-label="Añadir jugador de otro equipo de la entidad"><option value="">＋ Otro</option>
+          ${equiposOtros.map((eq) => `<optgroup label="${esc(eq.nombre)}">${otros.filter((x) => x.eq === eq).sort((a, b) => ordenDorsal(a.j, b.j)).map((x) => `<option value="${x.j.id}">${esc(etiquetaJug(x.j))}</option>`).join('')}</optgroup>`).join('')}</select>` : ''}
         <button type="button" class="btn icono peq" data-acc="editar-plantilla" title="Editar plantilla">✎</button></div>
       <div class="tira-jug" role="group" aria-label="Jugadores implicados">
         ${disponibles.map((j) => `<button type="button" class="jug-card${c.jugadores.includes(j.id) ? ' on' : ''}" data-toggle-jug="${j.id}" aria-pressed="${c.jugadores.includes(j.id)}" title="${esc(etiquetaJug(j))}">
-          ${avatarJug(j)}<span class="jc-nombre">${esc(j.nombre || 'Sin nombre')}</span></button>`).join('')
+          ${avatarJug(j)}<span class="jc-nombre">${esc(j.nombre || 'Sin nombre')}</span>${abrev.has(j.id) ? `<span class="jc-eq">${esc(abrev.get(j.id))}</span>` : ''}</button>`).join('')
         || '<button type="button" class="jug-card nueva" data-acc="editar-plantilla"><span class="avatar"><i>＋</i></span><span class="jc-nombre">Crear plantilla</span></button>'}
       </div>
     </section>`;
@@ -1505,6 +1515,14 @@ lateral.addEventListener('toggle', (e) => {
 }, true);
 
 lateral.addEventListener('change', async (e) => {
+  if (e.target.dataset.invitar != null && e.target.value && clipAbierto) {
+    // Jugador de otro equipo de la entidad: pasa a la plantilla de este análisis y se marca en el corte.
+    const id = e.target.value;
+    if (!P.invitados.includes(id)) P.invitados.push(id);
+    if (!clipAbierto.jugadores.includes(id)) clipAbierto.jugadores.push(id);
+    guardar();
+    return pintarLateral();
+  }
   const t = e.target;
   // Selección de cortes
   if (t.dataset.sel) {

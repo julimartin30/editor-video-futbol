@@ -1,14 +1,14 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen } from './almacen.js?v=2026-12-03.5';
-import { $, $$, esc, uid } from './util.js?v=2026-12-03.5';
+import { almacen } from './almacen.js?v=2026-12-03.6';
+import { $, $$, esc, uid } from './util.js?v=2026-12-03.6';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad,
-} from './ui.js?v=2026-12-03.5';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.5';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.5';
+} from './ui.js?v=2026-12-03.6';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.6';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.6';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -112,12 +112,23 @@ function mostrarEquipos() {
   $('#club').hidden = true;
   $('#equipos').hidden = false;
   document.title = 'Gestión de equipos';
-  $('#lista-equipos').innerHTML = equipos.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((eq) => `
+  const tarjeta = (eq) => `
     <div class="equipo-card" style="--c:${esc(eq.color)}">
       <a href="#/${eq.id}/calendario" class="eq-abrir">${escudo(eq)}<b>${esc(eq.nombre)}</b>${eq.categoria ? `<small>${esc(eq.categoria)}</small>` : ''}</a>
       <button type="button" class="btn icono peq eq-editar" data-editar-eq="${eq.id}" title="Editar equipo">✎</button>
-    </div>`).join('') + `
-    <button type="button" class="equipo-card nuevo" data-acc="nuevo-equipo"><span class="escudo"><i>＋</i></span><b>Nuevo equipo</b></button>`;
+    </div>`;
+  const nuevo = '<button type="button" class="equipo-card nuevo" data-acc="nuevo-equipo"><span class="escudo"><i>＋</i></span><b>Nuevo equipo</b></button>';
+  equipos.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const grupos = new Map();
+  for (const eq of equipos) {
+    const k = claveEnt(eq.entidad);
+    if (!grupos.has(k)) grupos.set(k, { nombre: (eq.entidad || '').trim(), eqs: [] });
+    grupos.get(k).eqs.push(eq);
+  }
+  const lista = [...grupos.entries()].sort(([a, x], [b, y]) => (!a) - (!b) || x.nombre.localeCompare(y.nombre, 'es'));
+  $('#lista-equipos').innerHTML = lista.length > 1 || lista[0]?.[0]
+    ? lista.map(([k, g]) => `<h3 class="entidad-t">${esc(k ? g.nombre : 'Sin entidad')}</h3>${g.eqs.map(tarjeta).join('')}`).join('') + `<h3 class="entidad-t"></h3>${nuevo}`
+    : equipos.map(tarjeta).join('') + nuevo;
 }
 
 $('#lista-equipos').addEventListener('click', (e) => {
@@ -136,6 +147,8 @@ function abrirEquipo(eq) {
         <label class="campo"><span>Categoría</span><input name="categoria" value="${esc(w.categoria)}" maxlength="60"></label>
         <label class="campo"><span>Temporada</span><input name="temporada" value="${esc(w.temporada)}" maxlength="20"></label>
       </div>
+      <label class="campo"><span>Entidad</span><input name="entidad" value="${esc(w.entidad || '')}" maxlength="80" list="lista-entidades" placeholder="Club al que pertenece">
+        <datalist id="lista-entidades">${[...new Set(equipos.map((x) => (x.entidad || '').trim()).filter(Boolean))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist></label>
       <label class="campo"><span>Abreviatura en convocatorias</span><input name="abrev" value="${esc(w.abrev || '')}" maxlength="8" placeholder="${esc(inicialesEq(w.nombre || 'Equipo'))}"></label>
       <div class="campo"><span>Color</span><div class="colores">${COLORES_EQ.map((c) => `<label class="color-op" style="--c:${c}"><input type="radio" name="color" value="${c}" ${c === w.color ? 'checked' : ''}><span></span></label>`).join('')}
         <input type="color" name="color-libre" value="${esc(w.color)}" title="Otro color"></div></div>
@@ -167,6 +180,7 @@ function abrirEquipo(eq) {
     w.categoria = d.get('categoria').trim();
     w.temporada = d.get('temporada').trim();
     w.abrev = (d.get('abrev') || '').trim();
+    w.entidad = (d.get('entidad') || '').trim();
     w.color = d.get('color') || d.get('color-libre');
     Object.assign(eq || w, w);
     const obj = eq || w;
@@ -197,7 +211,7 @@ function pintarVista() {
   $('#inicio').hidden = !enAnalisis;
   vistaEl.hidden = enAnalisis;
   $('#btn-mas').hidden = !['calendario', 'semanas'].includes(vista);
-  if (enAnalisis) return mostrarAnalisis(E, { guardarEquipo, alCerrar: () => pintarVista() });
+  if (enAnalisis) return mostrarAnalisis(E, { guardarEquipo, alCerrar: () => pintarVista(), jugadoresEntidad });
   vistaEl.innerHTML = { calendario: htmlCalendario, plantilla: htmlPlantilla, semanas: htmlSemana, ejercicios: htmlEjercicios }[vista]();
   vistaEl.dataset.vista = vista;
 }
@@ -662,6 +676,11 @@ const TEXTO_CONV = {
   partido: '👕 Ropa de paseo, dos equipaciones de juego completas y ropa de calentamiento.\n\n💳 *DNI obligatorio*',
 };
 const abrevEq = (eq) => eq.abrev || inicialesEq(eq.nombre);
+const claveEnt = (x) => (x || '').trim().toLocaleLowerCase('es');
+/** Otros equipos de la misma entidad que el equipo abierto. */
+const equiposEntidad = () => (claveEnt(E?.entidad) ? equipos.filter((x) => x.id !== E.id && claveEnt(x.entidad) === claveEnt(E.entidad)) : []);
+/** Jugadores de los otros equipos de la entidad (para convocatorias y análisis de vídeo). */
+const jugadoresEntidad = () => equiposEntidad().flatMap((eq) => (eq.jugadores || []).filter((j) => !j.baja).map((j) => ({ j, eq, abrev: abrevEq(eq) })));
 const citacionPorDefecto = (ev) => { const m = aMin(ev.hora); return m == null ? '' : aHora(Math.max(0, m - (ev.tipo === 'partido' ? 90 : 0))); };
 const horaCorta = (h) => (h || '').replace(/^0(\d)/, '$1');
 const tituloConvDefecto = (w) => (w.tipo === 'partido'
@@ -674,6 +693,7 @@ function completarConv(ev) {
   ev.conv ??= { tipo: ev.tipo, jugadores: [], citacion: citacionPorDefecto(ev), titulo: '' };
   delete ev.conv.texto; // las indicaciones son siempre las del club (TEXTO_CONV)
   ev.conv.tipo = ev.tipo;
+  ev.conv.rec ||= [];
 }
 
 /** Jugador convocado (del equipo o de otro equipo del club). */
@@ -722,23 +742,53 @@ function textoConvocatoria(w) {
   return L.join('\n');
 }
 
+function resumenConv(w) {
+  return `<span>Jugadores <b>${w.nJugadores || 0}</b></span><span>Porteros <b>${w.nPorteros || 0}</b></span><span>Rec <b>${w.rec || 0}</b></span>`;
+}
+/** La sesión toma de la convocatoria el nº de jugadores, porteros y en recuperación. */
+function aplicarConv(w) {
+  if (w.tipo !== 'entrenamiento' || !w.conv?.jugadores.length) return;
+  const l = convocados(w), rec = new Set(w.conv.rec);
+  const ok = l.filter((x) => !rec.has(x.j.id));
+  w.nPorteros = ok.filter(esPortero).length;
+  w.nJugadores = ok.length - w.nPorteros;
+  w.rec = l.length - ok.length;
+}
+
 function htmlConvEd(w, sel) {
   const c = w.conv;
+  const ses = w.tipo === 'entrenamiento';
   const propios = activos();
   const fuera = convocados(w).filter((x) => x.fuera);
-  const otros = equipos.filter((eq) => eq.id !== E.id && eq.jugadores?.some((j) => !j.baja && !c.jugadores.includes(j.id)));
-  const tarjeta = (j, eq) => `<button type="button" class="jug-card${c.jugadores.includes(j.id) ? ' on' : ''}" data-conv-jug="${j.id}" aria-pressed="${c.jugadores.includes(j.id)}">
-      ${avatarJug(j)}<span class="jc-nombre">${esc(j.nombre || 'Sin nombre')}</span>${eq ? `<span class="jc-eq">${esc(abrevEq(eq))}</span>` : ''}</button>`;
-  return `<details class="conv-ed sec-barra" ${sel.conv ? 'open' : ''}>
-    <summary><h4>Convocatoria</h4><span class="cuenta" id="conv-n">${c.jugadores.length || ''}</span>
-      <span class="espacio"></span><button type="button" class="btn peq" data-acc="conv-texto">Texto para WhatsApp</button></summary>
-    <div class="rejilla-3">
+  const otros = equiposEntidad().filter((eq) => eq.jugadores?.some((j) => !j.baja && !c.jugadores.includes(j.id)));
+  const tarjeta = (j, eq) => {
+    const on = c.jugadores.includes(j.id), rec = c.rec.includes(j.id);
+    return `<div class="conv-item${on ? ' on' : ''}${rec ? ' rec' : ''}" data-conv-item="${j.id}">
+      <button type="button" class="jug-card${on ? ' on' : ''}" data-conv-jug="${j.id}" aria-pressed="${on}">
+      ${avatarJug(j)}<span class="jc-nombre">${esc(j.nombre || 'Sin nombre')}</span>${eq ? `<span class="jc-eq">${esc(abrevEq(eq))}</span>` : ''}</button>
+      ${ses ? `<button type="button" class="conv-rec" data-conv-rec="${j.id}" aria-pressed="${rec}" title="Marcar en recuperación">Rec</button>` : ''}</div>`;
+  };
+  const cab = `<h4>Convocatoria</h4><span class="cuenta" id="conv-n">${c.jugadores.length || ''}</span>
+      <span class="espacio"></span><button type="button" class="btn peq" data-acc="conv-texto">Texto para WhatsApp</button>`;
+  const e = (k, label, extra = '', clase = '') => `<label class="campo ${clase}"><span>${label}</span><input data-e="${k}" value="${esc(w[k] ?? '')}" ${extra}></label>`;
+  const datos = ses
+    ? `<div class="rejilla-4">
+        ${e('fecha', 'Fecha', 'type="date" required')}
+        ${e('hora', 'Hora de inicio', 'type="time"')}
+        <label class="campo"><span>Citación</span><input type="time" data-c="citacion" value="${esc(c.citacion)}"></label>
+        ${e('lugar', 'Instalación', 'maxlength="80"')}
+      </div>
+      <label class="campo"><span>Encabezado</span><input data-c="titulo" value="${esc(c.titulo)}" maxlength="120" placeholder="${esc(tituloConvDefecto(w))}"></label>`
+    : `<div class="rejilla-3">
       <label class="campo"><span>Citación</span><input type="time" data-c="citacion" value="${esc(c.citacion)}"></label>
       <label class="campo span-2"><span>Encabezado</span><input data-c="titulo" value="${esc(c.titulo)}" maxlength="120" placeholder="${esc(tituloConvDefecto(w))}"></label>
-    </div>
+    </div>`;
+  return `${ses ? `<section class="conv-ed conv-fija"><div class="conv-tit">${cab}</div>` : `<details class="conv-ed sec-barra" ${sel.conv ? 'open' : ''}><summary>${cab}</summary>`}
+    ${datos}
     <div class="conv-cab"><span>Jugadores</span><span class="espacio"></span>
       <button type="button" class="btn peq" data-acc="conv-todos">Todos</button>
       <button type="button" class="btn peq" data-acc="conv-ninguno">Ninguno</button></div>
+    ${ses ? '<p class="muted conv-ayuda">Toca un jugador para convocarlo; «Rec» lo marca en recuperación.</p>' : ''}
     <div class="conv-jug" role="group" aria-label="Convocados">
       ${propios.map((j) => tarjeta(j)).join('') || '<div class="vacio peq">Sin jugadores en la plantilla</div>'}
       ${fuera.map((x) => tarjeta(x.j, x.eq)).join('')}
@@ -746,7 +796,7 @@ function htmlConvEd(w, sel) {
     ${otros.length ? `<label class="campo conv-otro"><span>Jugador de otro equipo</span><select data-conv-otro><option value="">＋ Añadir…</option>
       ${otros.map((eq) => `<optgroup label="${esc(eq.nombre)}">${eq.jugadores.filter((j) => !j.baja && !c.jugadores.includes(j.id)).sort(ordenDorsal)
         .map((j) => `<option value="${j.id}">${esc(j.nombre || 'Sin nombre')}${j.pos === 'Portero' ? ' (portero)' : ''}</option>`).join('')}</optgroup>`).join('')}</select></label>` : ''}
-  </details>`;
+    ${ses ? `<div class="conv-resumen" id="conv-resumen">${resumenConv(w)}</div></section>` : '</details>'}`;
 }
 
 function htmlConvTexto(w) {
@@ -768,12 +818,13 @@ function completarEvento(ev) {
   if (ev.tipo === 'partido') { ev.rival ??= ''; ev.condicion ??= 'local'; ev.competicion ??= ''; ev.jornada ??= ''; ev.golesFavor ??= ''; ev.golesContra ??= ''; }
   if (ev.tipo === 'entrenamiento') {
     ev.titulo ??= ''; ev.ejercicios ??= []; ev.objGeneral ??= ''; ev.objEspecificos ??= '';
-    ev.nJugadores ??= activos().length || ''; ev.nPorteros ??= activos().filter((j) => j.pos === 'Portero').length || ''; ev.rec ??= '';
+    ev.nJugadores ??= ''; ev.nPorteros ??= ''; ev.rec ??= '';
     for (const it of ev.ejercicios) it.fase ||= faseDe(ejercicio(it.ejercicioId));
     ordenarSesion(ev);
   }
   if (ev.tipo === 'pliegues') { ev.titulo ??= ''; ev.medidas ??= {}; }
   completarConv(ev);
+  aplicarConv(ev);
   return ev;
 }
 
@@ -847,12 +898,12 @@ function abrirEvento(ev, est = {}) {
   };
   // Nº de jugadores y porteros de la sesión según los convocados
   const contarConv = () => {
+    w.conv.rec = w.conv.rec.filter((id) => w.conv.jugadores.includes(id));
     $('#conv-n').textContent = w.conv.jugadores.length || '';
-    if (w.tipo !== 'entrenamiento' || !w.conv.jugadores.length) return;
-    const l = convocados(w);
-    w.nPorteros = l.filter(esPortero).length; w.nJugadores = l.length - w.nPorteros;
-    const a = box.querySelector('[data-e=nJugadores]'), b = box.querySelector('[data-e=nPorteros]');
-    if (a) a.value = w.nJugadores; if (b) b.value = w.nPorteros;
+    if (w.tipo !== 'entrenamiento') return;
+    if (!w.conv.jugadores.length) { w.nJugadores = w.nPorteros = w.rec = ''; }
+    aplicarConv(w);
+    const r = $('#conv-resumen'); if (r) r.innerHTML = resumenConv(w);
   };
   box.addEventListener('toggle', (e) => { if (e.target.matches('.conv-ed')) sel.conv = e.target.open; }, true);
   box.addEventListener('change', (e) => {
@@ -872,6 +923,17 @@ function abrirEvento(ev, est = {}) {
       if (k >= 0) l.splice(k, 1); else l.push(id);
       if (k >= 0 && jugConv(id)?.fuera) { contarConv(); return pintar(); }
       b.classList.toggle('on', k < 0); b.setAttribute('aria-pressed', k < 0);
+      b.parentElement.classList.toggle('on', k < 0);
+      if (k >= 0) b.parentElement.classList.remove('rec');
+      return contarConv();
+    }
+    if (b.dataset.convRec) {
+      const id = b.dataset.convRec, r = w.conv.rec;
+      if (!w.conv.jugadores.includes(id)) w.conv.jugadores.push(id);
+      if (r.includes(id)) r.splice(r.indexOf(id), 1); else r.push(id);
+      const it = b.parentElement;
+      it.classList.add('on'); it.querySelector('.jug-card').classList.add('on');
+      it.classList.toggle('rec', r.includes(id)); b.setAttribute('aria-pressed', r.includes(id));
       return contarConv();
     }
     if (b.dataset.cambiarTipo) {
@@ -949,7 +1011,7 @@ function abrirEvento(ev, est = {}) {
       cerrarModal();
       const ev2 = eventos.find((x) => x.id === w.id);
       if (ev2.analisisId && (await almacen.leer(ev2.analisisId))) return abrirProyecto(ev2.analisisId);
-      mostrarAnalisis(E, { guardarEquipo, alCerrar: () => pintarVista() });
+      mostrarAnalisis(E, { guardarEquipo, alCerrar: () => pintarVista(), jugadoresEntidad });
       ev2.analisisId = await crearAnalisis(`${tituloEv(ev2)} · ${fechaCorta(ev2.fecha)}`, { eventoId: ev2.id });
       await almacen.poner('eventos', ev2);
     }
@@ -986,15 +1048,9 @@ function htmlResultadosSel(sel) {
 function htmlSesionEd(w, sel) {
   const hs = horarios(w);
   return `
-    <div class="rejilla-4">
-      <label class="campo"><span>Nº jugadores</span><input data-e="nJugadores" type="number" min="0" value="${esc(w.nJugadores)}"></label>
-      <label class="campo"><span>Nº porteros</span><input data-e="nPorteros" type="number" min="0" value="${esc(w.nPorteros)}"></label>
-      <label class="campo" title="Jugadores en recuperación"><span>Rec</span><input data-e="rec" type="number" min="0" value="${esc(w.rec)}"></label>
-      <label class="campo"><span>Lugar</span><input data-e="lugar" value="${esc(w.lugar)}"></label>
-    </div>
     ${htmlConvEd(w, sel)}
     <h4 class="sec-t sec-barra">Objetivos</h4>
-    <label class="campo"><span>Objetivos generales</span><input data-e="objGeneral" value="${esc(w.objGeneral)}" maxlength="160" placeholder="MdJ ofensivo: ataque 3-1" autofocus></label>
+    <label class="campo"><span>Objetivos generales</span><input data-e="objGeneral" value="${esc(w.objGeneral)}" maxlength="160" placeholder="MdJ ofensivo: ataque 3-1"></label>
     <label class="campo"><span>Objetivos específicos</span><textarea data-e="objEspecificos" rows="4" placeholder="Uno por línea">${esc(w.objEspecificos)}</textarea></label>
     <div class="sesion-cab sec-barra"><h4>Contenidos</h4><span class="ses-total" id="ses-total">${totalSesion(w)}</span></div>
     ${FASES.map((fase) => {
@@ -1063,11 +1119,11 @@ function htmlEvento(w, esNuevo, sel) {
     <div class="ev-cab" style="--c:${t.color}">
       <div class="seg seg-tipo">${Object.entries(TIPOS_EV).map(([k, x]) => `<button type="button" class="${k === w.tipo ? 'on' : ''}" data-cambiar-tipo="${k}" style="--c:${x.color}">${ICONO_EV[k]}${x.nombre}</button>`).join('')}</div>
     </div>
-    <div class="rejilla-3 ev-cuando">
+    ${w.tipo === 'entrenamiento' ? '' : `<div class="rejilla-3 ev-cuando">
       ${c('fecha', 'Fecha', 'type="date" required')}
-      ${c('hora', w.tipo === 'entrenamiento' ? 'Hora de inicio' : 'Hora', 'type="time"')}
-      ${w.tipo === 'entrenamiento' ? '' : c('duracion', 'Duración (min)', 'type="number" min="0" max="600"')}
-    </div>
+      ${c('hora', 'Hora', 'type="time"')}
+      ${c('duracion', 'Duración (min)', 'type="number" min="0" max="600"')}
+    </div>`}
     ${cuerpo}
     <div class="fila sep">
       ${esNuevo ? '' : '<button type="button" class="btn peligro" data-acc="borrar">Borrar</button>'}

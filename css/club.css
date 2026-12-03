@@ -428,3 +428,31 @@
 .conv-aviso { margin: 0 0 8px; }
 @media (max-width: 640px) { .hoja-acc { flex-wrap: wrap; } }
 a.btn { text-decoration: none; }
+
+/* Convocatoria al inicio de la sesión, con «Rec» */
+.conv-fija { margin-bottom: 4px; }
+.conv-tit { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.conv-tit h4 { margin: 0; font: 700 22px var(--estrecha); }
+.conv-ayuda { margin: 2px 0 0; font-size: 13px; }
+.conv-item { display: grid; justify-items: center; gap: 2px; }
+.conv-item .jug-card { width: 100%; }
+.conv-rec {
+  font: 700 11.5px/1 var(--estrecha); letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; cursor: pointer;
+  background: none; border: 1.5px solid var(--raya); color: var(--pintura-2); opacity: .55;
+}
+.conv-item.on .conv-rec { opacity: 1; }
+.conv-rec:hover { color: var(--pintura); border-color: var(--raya-viva); }
+.conv-item.rec .conv-rec { background: #ef4444; border-color: #ef4444; color: #fff; }
+.conv-item.rec .avatar { box-shadow: 0 0 0 3px #ef4444; }
+.conv-item.rec .av-dorsal { background: #ef4444; color: #fff; }
+.conv-resumen { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+.conv-resumen span { padding: 4px 12px; border-radius: 999px; background: var(--pista); border: 1.5px solid var(--raya); font: 600 15px var(--estrecha); color: var(--pintura-2); }
+.conv-resumen b { color: var(--pintura); font-size: 17px; margin-left: 4px; }
+
+/* Entidades */
+.entidad-t { grid-column: 1 / -1; margin: 14px 0 0; font: 700 15px var(--estrecha); letter-spacing: .06em; text-transform: uppercase; color: var(--pintura-2); }
+.entidad-t:first-child { margin-top: 0; }
+.entidad-t:empty { margin: 4px 0 0; }
+.jug-card { position: relative; }
+.ed-jug-cab { flex-wrap: wrap; row-gap: 4px; }
+.sel-inv { max-width: 96px; min-width: 0; font-size: 13px; padding: 3px 6px; }
