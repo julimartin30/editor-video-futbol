@@ -1,14 +1,14 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen } from './almacen.js?v=2026-12-03.4';
-import { $, $$, esc, uid } from './util.js?v=2026-12-03.4';
+import { almacen } from './almacen.js?v=2026-12-03.5';
+import { $, $$, esc, uid } from './util.js?v=2026-12-03.5';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad,
-} from './ui.js?v=2026-12-03.4';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.4';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.4';
+} from './ui.js?v=2026-12-03.5';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.5';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.5';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -662,7 +662,7 @@ const TEXTO_CONV = {
   partido: '👕 Ropa de paseo, dos equipaciones de juego completas y ropa de calentamiento.\n\n💳 *DNI obligatorio*',
 };
 const abrevEq = (eq) => eq.abrev || inicialesEq(eq.nombre);
-const citacionPorDefecto = (ev) => { const m = aMin(ev.hora); return m == null ? '' : aHora(Math.max(0, m - (ev.tipo === 'partido' ? 90 : 15))); };
+const citacionPorDefecto = (ev) => { const m = aMin(ev.hora); return m == null ? '' : aHora(Math.max(0, m - (ev.tipo === 'partido' ? 90 : 0))); };
 const horaCorta = (h) => (h || '').replace(/^0(\d)/, '$1');
 const tituloConvDefecto = (w) => (w.tipo === 'partido'
   ? [w.jornada ? `Jornada ${w.jornada}` : '', w.competicion, E.nombre].filter(Boolean).join(' ')
@@ -671,7 +671,8 @@ const tituloConvDefecto = (w) => (w.tipo === 'partido'
 function completarConv(ev) {
   if (ev.tipo !== 'partido' && ev.tipo !== 'entrenamiento') return;
   if (ev.conv && ev.conv.tipo !== ev.tipo && !ev.conv.jugadores.length) delete ev.conv;
-  ev.conv ??= { tipo: ev.tipo, jugadores: [], citacion: citacionPorDefecto(ev), titulo: '', texto: E.textosConv?.[ev.tipo] ?? TEXTO_CONV[ev.tipo] };
+  ev.conv ??= { tipo: ev.tipo, jugadores: [], citacion: citacionPorDefecto(ev), titulo: '' };
+  delete ev.conv.texto; // las indicaciones son siempre las del club (TEXTO_CONV)
   ev.conv.tipo = ev.tipo;
 }
 
@@ -708,7 +709,7 @@ function textoConvocatoria(w) {
       bloque('⏬ Convocatoria:', pj && `🥅 ${pj}.`);
       bloque(...campo);
     }
-    if (c.texto?.trim()) { L.push(''); bloque(c.texto.trim()); }
+    L.push(''); bloque(TEXTO_CONV.partido);
   } else {
     const mesN = MESES[d.getMonth()];
     bloque(titulo);
@@ -716,7 +717,7 @@ function textoConvocatoria(w) {
       c.citacion && `⌚ Citación: ${c.citacion} h.`);
     bloque(por.length && `🥅 ${por.join(' / ')}`);
     bloque(...campo);
-    bloque(c.texto?.trim());
+    bloque(TEXTO_CONV.entrenamiento);
   }
   return L.join('\n');
 }
@@ -745,7 +746,6 @@ function htmlConvEd(w, sel) {
     ${otros.length ? `<label class="campo conv-otro"><span>Jugador de otro equipo</span><select data-conv-otro><option value="">＋ Añadir…</option>
       ${otros.map((eq) => `<optgroup label="${esc(eq.nombre)}">${eq.jugadores.filter((j) => !j.baja && !c.jugadores.includes(j.id)).sort(ordenDorsal)
         .map((j) => `<option value="${j.id}">${esc(j.nombre || 'Sin nombre')}${j.pos === 'Portero' ? ' (portero)' : ''}</option>`).join('')}</optgroup>`).join('')}</select></label>` : ''}
-    <label class="campo"><span>Indicaciones</span><textarea data-c="texto" rows="4">${esc(c.texto)}</textarea></label>
   </details>`;
 }
 
@@ -805,10 +805,8 @@ function abrirEvento(ev, est = {}) {
   const guardarEv = async () => {
     if (!w.fecha) { aviso('Falta la fecha', '#ef4444'); return false; }
     if (w.tipo === 'pliegues') for (const [k, m] of Object.entries(w.medidas)) if (num(m.peso) === '' && num(m.pliegues) === '') delete w.medidas[k];
-    if (w.conv) {
-      if (w.tipo !== 'partido' && w.tipo !== 'entrenamiento') delete w.conv;
-      else if ((E.textosConv?.[w.tipo] ?? TEXTO_CONV[w.tipo]) !== w.conv.texto) { E.textosConv = { ...E.textosConv, [w.tipo]: w.conv.texto }; guardarEquipo(); }
-    }
+    if (w.conv && w.tipo !== 'partido' && w.tipo !== 'entrenamiento') delete w.conv;
+    if (w.tipo === 'entrenamiento') w.duracion = minutosSesion(w) || TIPOS_EV.entrenamiento.duracion;
     if (eventos.find((x) => x.id === w.id)) Object.assign(eventos.find((x) => x.id === w.id), w); else eventos.push(w);
     await almacen.poner('eventos', eventos.find((x) => x.id === w.id));
     return true;
@@ -820,9 +818,14 @@ function abrirEvento(ev, est = {}) {
       const k = t.dataset.e;
       w[k] = ['duracion', 'golesFavor', 'golesContra', 'nJugadores', 'nPorteros', 'rec'].includes(k) ? num(t.value) : t.value;
       if ((k === 'duracion' || k === 'hora') && $('#ses-total')) actualizarTotales();
+      if (k === 'hora' && w.conv && !w.conv.citacionMano) {
+        w.conv.citacion = citacionPorDefecto(w);
+        const ci = box.querySelector('[data-c=citacion]'); if (ci) ci.value = w.conv.citacion;
+      }
       if (['jornada', 'competicion'].includes(k)) box.querySelector('[data-c=titulo]')?.setAttribute('placeholder', tituloConvDefecto(w));
     } else if (t.dataset.c) {
       w.conv[t.dataset.c] = t.value;
+      if (t.dataset.c === 'citacion') w.conv.citacionMano = true;
     } else if (t.id === 'conv-txt') {
       $('#conv-wa').href = `https://wa.me/?text=${encodeURIComponent(t.value)}`;
     } else if (t.dataset.si) {
@@ -956,7 +959,8 @@ function abrirEvento(ev, est = {}) {
 const minFase = (w, f) => w.ejercicios.filter((it) => it.fase === f).reduce((a, it) => a + (+it.duracion || 0), 0);
 const totalSesion = (w) => {
   const t = minutosSesion(w);
-  return `<b class="${w.duracion && t > w.duracion ? 'pasa' : ''}">${t}</b> / ${w.duracion || 0} min`;
+  const fin = aMin(w.hora) != null && t ? ` · ${w.hora}–${aHora(aMin(w.hora) + t)}` : '';
+  return `<b>${t}</b> min${fin}`;
 };
 
 function htmlVistaHoja(w) {
@@ -1062,7 +1066,7 @@ function htmlEvento(w, esNuevo, sel) {
     <div class="rejilla-3 ev-cuando">
       ${c('fecha', 'Fecha', 'type="date" required')}
       ${c('hora', w.tipo === 'entrenamiento' ? 'Hora de inicio' : 'Hora', 'type="time"')}
-      ${c('duracion', 'Duración (min)', 'type="number" min="0" max="600"')}
+      ${w.tipo === 'entrenamiento' ? '' : c('duracion', 'Duración (min)', 'type="number" min="0" max="600"')}
     </div>
     ${cuerpo}
     <div class="fila sep">
