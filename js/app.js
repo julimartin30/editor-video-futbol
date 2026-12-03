@@ -1,9 +1,9 @@
-import { almacen } from './almacen.js?v=2026-12-03.15';
-import { dibujarFormas, EditorDibujo, rectContenido } from './dibujo.js?v=2026-12-03.15';
-import { exportarVideo, puedeExportar, formasVisibles, duracionTotal } from './exportar.js?v=2026-12-03.15';
-import { iniciarDivisores } from './divisores.js?v=2026-12-03.15';
-import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo } from './util.js?v=2026-12-03.15';
-import { modal, abrirModal, cerrarModal, pedirTexto, POSICIONES, ordenDorsal, avatarJug, reducirImagen } from './ui.js?v=2026-12-03.15';
+import { almacen } from './almacen.js?v=2026-12-03.16';
+import { dibujarFormas, EditorDibujo, rectContenido } from './dibujo.js?v=2026-12-03.16';
+import { exportarVideo, puedeExportar, formasVisibles, duracionTotal } from './exportar.js?v=2026-12-03.16';
+import { iniciarDivisores } from './divisores.js?v=2026-12-03.16';
+import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo } from './util.js?v=2026-12-03.16';
+import { modal, abrirModal, cerrarModal, pedirTexto, POSICIONES, ordenDorsal, avatarJug, reducirImagen } from './ui.js?v=2026-12-03.16';
 
 // ---------------------------------------------------------------------------
 // Panel por defecto: [nombre, color, tecla, grupo, segundos antes, segundos después, modo]
@@ -21,7 +21,7 @@ const PANEL_DEFECTO = [
   ['Incorporaciones de portero', COLOR_GRUPO['Situaciones especiales'], '8', 'Situaciones especiales', 8, 6],
 ];
 const VERSION_PANEL = 3;
-const VERSION_APP = '2026-12-03.15'; // cambiar también los ?v= de index.html y de los import al publicar
+const VERSION_APP = '2026-12-03.16'; // cambiar también los ?v= de index.html y de los import al publicar
 
 const panelPorDefecto = () =>
   PANEL_DEFECTO.map(([nombre, color, tecla, grupo, antes, despues, modo]) => ({
@@ -54,6 +54,7 @@ let jugadoresEntidad = () => []; // [{ j, eq, abrev }] de otros equipos de la mi
 let alCerrarAnalisis = () => {};
 const secAbiertas = new Set(['recorte']); // secciones desplegadas del editor de corte
 let clipAbierto = null;
+let clipPendiente = null; // corte que se abrió antes de cargar el vídeo: se sitúa al cargarlo
 const filtros = { cat: '', orden: 'cat', texto: '', jug: '' };
 let seleccion = new Set();
 const pendientes = new Map(); // id de categoría → segundo de inicio (modo inicio/fin)
@@ -264,8 +265,10 @@ $('#in-importar').addEventListener('change', async (e) => {
 // ---------------------------------------------------------------------------
 // Abrir / cerrar análisis
 // ---------------------------------------------------------------------------
-export async function abrirProyecto(id) {
+/** Abre un análisis; con `clip`, directamente en el editor de ese corte. */
+export async function abrirProyecto(id, { clip } = {}) {
   P = normalizar(await almacen.leer(id));
+  clipPendiente = null;
   $('#club').hidden = true;
   $('#estudio').hidden = false;
   document.title = P.nombre + ' · Editor de vídeo';
@@ -279,7 +282,16 @@ export async function abrirProyecto(id) {
   descargarVideo();
   pintarTodo();
   divisores.reajustar();
+  const c = clip && P.clips.find((x) => x.id === clip);
+  if (c) {
+    clipAbierto = c;
+    recorteRango = null;
+    clipPendiente = c;
+    pintarLateral();
+    pintarAviso();
+  }
   await prepararVideo();
+  if (c && videoListo() && clipPendiente === c) { clipPendiente = null; reproducirClip(c, { auto: false }); }
 }
 
 function cerrarProyecto() {
@@ -411,6 +423,8 @@ v.addEventListener('loadedmetadata', () => {
   v.playbackRate = +$('#c-velocidad').value;
   pintarLinea();
   colaMiniaturas();
+  if (clipPendiente && clipPendiente === clipAbierto) reproducirClip(clipPendiente, { auto: false });
+  clipPendiente = null;
 });
 
 v.addEventListener('error', () => {

@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-03.15';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-03.15';
-import { deducir as repoGitHub } from './github.js?v=2026-12-03.15';
-import { $, $$, esc, uid } from './util.js?v=2026-12-03.15';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-03.16';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-03.16';
+import { deducir as repoGitHub } from './github.js?v=2026-12-03.16';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-03.16';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-03.15';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.15';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.15';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-03.15';
+} from './ui.js?v=2026-12-03.16';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.16';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.16';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-03.16';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -357,6 +357,62 @@ function htmlPlantilla() {
       </section>`).join('') : '<div class="vacio">Sin jugadores</div>'}`;
 }
 
+// Cortes de vídeo en los que está etiquetado un jugador: análisis de su equipo
+// y de los otros equipos de la entidad (donde puede estar como invitado).
+async function cortesDe(jId) {
+  const grupos = [];
+  for (const eq of [E, ...equiposEntidad()]) {
+    for (const p of await almacen.lista(eq.id).catch(() => [])) {
+      const cs = (p.clips || []).filter((c) => (c.jugadores || []).includes(jId)).sort((a, b) => a.inicio - b.inicio);
+      if (!cs.length) continue;
+      const ev = p.eventoId && eventos.find((x) => x.id === p.eventoId);
+      grupos.push({ eq, p, cs, fecha: ev?.fecha || iso(new Date(p.creado || p.modificado || 0)) });
+    }
+  }
+  return grupos.sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+
+function htmlCortesJug(grupos) {
+  const n = grupos?.reduce((t, g) => t + g.cs.length, 0) || 0;
+  const cab = `<h4 class="sec-t">Cortes de vídeo ${n ? `<span class="cuenta">${n}</span>` : ''}</h4>`;
+  if (!grupos) return cab + '<p class="nota-vacia">Buscando cortes…</p>';
+  if (!n) return cab + '<p class="nota-vacia">Todavía no está etiquetado en ningún corte. En el editor de vídeo, abre un corte y marca a los jugadores implicados.</p>';
+  return cab + grupos.map(({ eq, p, cs, fecha }) => `
+    <details class="cj-analisis" open>
+      <summary><b>${esc(p.nombre || 'Análisis')}</b><small>${fechaCorta(fecha)} ${deIso(fecha).getFullYear()}${eq.id !== E.id ? ' · ' + esc(eq.nombre) : ''} · ${cs.length} ${cs.length === 1 ? 'corte' : 'cortes'}</small></summary>
+      <ul>${cs.map((c) => {
+        const k = (p.panel || []).find((x) => x.id === c.cat) || { nombre: 'Sin categoría', color: '#777' };
+        return `<li><button type="button" class="cj-corte" style="--c:${esc(k.color)}" data-corte="${esc(eq.id)}|${esc(p.id)}|${esc(c.id)}" title="Abrir el corte en el editor de vídeo">
+          <span class="cj-mini"${c.miniatura ? ` style="background-image:url(${c.miniatura})"` : ''}></span>
+          <span class="cj-txt"><b>${esc(c.nombre || k.nombre)}</b>
+            <small>${c.nombre ? esc(k.nombre) + ' · ' : ''}${fmt(c.inicio, false)} · ${Math.max(1, Math.round(c.fin - c.inicio))} s${c.anotaciones?.length ? ' · con dibujo' : ''}</small>
+            ${c.nota ? `<em>${esc(c.nota.split('\n')[0])}</em>` : ''}</span>
+        </button></li>`;
+      }).join('')}</ul>
+    </details>`).join('');
+}
+
+/** Abre un análisis (de este equipo o de otro de la entidad) en el editor de un corte. */
+async function abrirCorte(eqId, pId, cId, alVolver) {
+  const eq = eqId === E.id ? E : equipos.find((x) => x.id === eqId) || E;
+  const propio = eq.id === E.id;
+  const opciones = (base) => ({
+    guardarEquipo: base === E ? guardarEquipo : () => almacen.poner('equipos', base).catch((e) => aviso('No se pudo guardar: ' + e.message, '#ef4444')),
+    jugadoresEntidad: base === E ? jugadoresEntidad
+      : () => equipos.filter((x) => x.id !== base.id && claveEnt(x.entidad) === claveEnt(base.entidad)).flatMap((o) => (o.jugadores || []).filter((j) => !j.baja).map((j) => ({ j, eq: o, abrev: abrevEq(o) }))),
+  });
+  cerrarModal();
+  mostrarAnalisis(eq, {
+    ...opciones(eq),
+    alCerrar: () => {
+      if (!propio) mostrarAnalisis(E, { ...opciones(E), alCerrar: () => pintarVista() });
+      pintarVista();
+      alVolver?.();
+    },
+  });
+  await abrirProyecto(pId, { clip: cId });
+}
+
 function abrirJugador(j) {
   const nuevo = !j;
   const w = j ? { ...j } : { id: uid(), dorsal: '', nombre: '', pos: '' };
@@ -365,6 +421,7 @@ function abrirJugador(j) {
   const hist = nuevo ? [] : medidas(w.id);
   const ultPeso = hist.find((m) => num(m.peso) !== '');
   let lesEd = null; // lesión que se está añadiendo o editando
+  let cortes = nuevo ? [] : null; // null mientras se buscan
   const ordenLes = () => [...w.lesiones].sort((a, b) => (b.baja || '').localeCompare(a.baja || ''));
   const fechaAnio = (f) => (f ? `${fechaCorta(f)} ${deIso(f).getFullYear()}` : '');
   const diasBaja = (l) => Math.max(0, Math.round((deIso(l.alta || hoy()) - deIso(l.baja)) / 864e5));
@@ -417,6 +474,7 @@ function abrirJugador(j) {
       <datalist id="tipos-lesion">${['Muscular', 'Rotura fibrilar', 'Contractura', 'Sobrecarga', 'Esguince', 'Ligamentosa', 'Tendinopatía', 'Fractura', 'Contusión', 'Meniscal', 'Pubalgia', 'Conmoción'].map((t) => `<option value="${t}">`).join('')}</datalist>
       ${hist.length ? `<h4 class="sec-t">Pliegues</h4><table class="tabla"><tr><th>Fecha</th><th>Peso</th><th>Σ pliegues</th></tr>
         ${hist.map((m) => `<tr><td>${fechaCorta(m.fecha)} ${deIso(m.fecha).getFullYear()}</td><td>${m.peso !== '' ? esc(m.peso) + ' kg' : '–'}</td><td>${m.pliegues !== '' ? esc(m.pliegues) + ' mm' : '–'}</td></tr>`).join('')}</table>` : ''}
+      ${nuevo ? '' : `<div class="cortes-jug">${htmlCortesJug(cortes)}</div>`}
       <div class="fila sep">
         ${nuevo ? '' : '<button type="button" class="btn peligro" data-baja>Quitar de la plantilla</button>'}
         <span class="espacio"></span>
@@ -443,6 +501,7 @@ function abrirJugador(j) {
   };
   const errorLesion = (msg) => { const p = f.querySelector('.les-error'); p.textContent = msg; p.hidden = false; };
   pintar();
+  if (!nuevo) cortesDe(w.id).then((r) => { cortes = r; const el = f.querySelector('.cortes-jug'); if (el) el.innerHTML = htmlCortesJug(cortes); });
   f.addEventListener('change', async (e) => {
     if (!e.target.matches('[data-foto]') || !e.target.files[0]) return;
     leer();
@@ -452,6 +511,11 @@ function abrirJugador(j) {
   f.addEventListener('click', (e) => {
     if (e.target.closest('[data-x]')) return cerrarModal();
     if (e.target.closest('[data-quitar-foto]')) { leer(); delete w.foto; return pintar(); }
+    const corte = e.target.closest('[data-corte]');
+    if (corte) {
+      const [eqId, pId, cId] = corte.dataset.corte.split('|');
+      return abrirCorte(eqId, pId, cId, () => { const jj = E.jugadores.find((x) => x.id === w.id); if (jj && !jj.baja) abrirJugador(jj); });
+    }
     if (e.target.closest('[data-les-nueva]')) { leer(); lesEd = { id: uid(), tipo: '', descripcion: '', baja: hoy(), alta: '' }; pintar(); return f.querySelector('[data-l="tipo"]').focus(); }
     if (e.target.closest('[data-les-cancelar]')) { leer(); lesEd = null; return pintar(); }
     if (e.target.closest('[data-les-guardar]')) { leer(); const err = aplicarLesion(); return err ? errorLesion(err) : pintar(); }
