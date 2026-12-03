@@ -20,8 +20,8 @@ h3, h4, h5 { font-family: var(--estrecha); }
 .portada { --p: 0; --s: 0; position: relative; height: 300vh; background: #000; color: #fff; }
 .portada-fija { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; }
 .portada-img {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 64% 100%;
-  transform: scale(calc(1.03 + .09 * var(--p))); transform-origin: 64% 70%;
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 52% 100%;
+  transform: scale(calc(1.03 + .09 * var(--p))); transform-origin: 52% 80%;
   filter: brightness(calc(.62 - .3 * var(--s))) saturate(.8) contrast(1.05);
 }
 /* Muy ensombrecida: viñeta y fundido a negro abajo */
