@@ -1,14 +1,14 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen } from './almacen.js?v=2026-12-03.10';
-import { $, $$, esc, uid } from './util.js?v=2026-12-03.10';
+import { almacen } from './almacen.js?v=2026-12-03.11';
+import { $, $$, esc, uid } from './util.js?v=2026-12-03.11';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad,
-} from './ui.js?v=2026-12-03.10';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.10';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.10';
+} from './ui.js?v=2026-12-03.11';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.11';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.11';
 
 // ---------------------------------------------------------------------------
 // Catálogos
