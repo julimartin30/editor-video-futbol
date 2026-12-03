@@ -1,13 +1,14 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen } from './almacen.js?v=2026-12-03.2';
-import { $, $$, esc, uid } from './util.js?v=2026-12-03.2';
+import { almacen } from './almacen.js?v=2026-12-03.3';
+import { $, $$, esc, uid } from './util.js?v=2026-12-03.3';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad,
-} from './ui.js?v=2026-12-03.2';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.2';
+} from './ui.js?v=2026-12-03.3';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.3';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.3';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -61,7 +62,7 @@ const num = (v) => (v === '' || v == null || isNaN(+v) ? '' : +v);
 
 function tituloEv(ev) {
   if (ev.tipo === 'partido') return `${ev.condicion === 'visitante' ? 'en' : 'vs'} ${ev.rival || 'Rival'}`;
-  if (ev.tipo === 'entrenamiento') return ev.titulo || 'Entrenamiento';
+  if (ev.tipo === 'entrenamiento') return ev.titulo || ev.objGeneral || 'Entrenamiento';
   return ev.titulo || 'Pliegues';
 }
 const resultado = (ev) => (ev.golesFavor !== '' && ev.golesFavor != null && ev.golesContra !== '' && ev.golesContra != null ? `${ev.golesFavor}-${ev.golesContra}` : '');
@@ -97,7 +98,7 @@ async function cargarEquipo(eq) {
   E.jugadores ||= [];
   const [evs, ejs, sems] = await Promise.all(['eventos', 'ejercicios', 'semanas'].map((t) => almacen.todos(t)));
   eventos = evs.filter((x) => x.equipoId === eq.id);
-  ejercicios = ejs.filter((x) => x.equipoId === eq.id);
+  ejercicios = ejs.filter((x) => x.equipoId === eq.id).map(completarEjercicio);
   semanas = new Map(sems.filter((x) => x.equipoId === eq.id).map((x) => [x.lunes, x]));
   mes = { y: ahora.getFullYear(), m: ahora.getMonth() };
   semanaVista = lunesDe(hoy());
@@ -410,6 +411,18 @@ function guardarSemana(s) {
 // ---------------------------------------------------------------------------
 // Ejercicios
 // ---------------------------------------------------------------------------
+const FASES = ['Calentamiento', 'Parte principal', 'Vuelta a la calma'];
+const faseDe = (ej) => (ej.tipo === 'Calentamiento' || ej.tipo === 'Vuelta a la calma' ? ej.tipo : 'Parte principal');
+
+// Ejercicios guardados con el formato anterior: jugadores → estructura, espacio → dimensiones.
+function completarEjercicio(ej) {
+  ej.dibujo ||= [];
+  ej.estructura ??= ej.jugadores || '';
+  ej.dimensiones ??= ej.espacio || '';
+  if (ej.variantes) { ej.descripcion = [ej.descripcion, ej.variantes].filter(Boolean).join('\n'); ej.variantes = ''; }
+  return ej;
+}
+
 function tiposEjUsados() {
   const s = new Set(ejercicios.map((x) => x.tipo || ''));
   return [...Object.keys(TIPOS_EJ).filter((t) => s.has(t)), ...[...s].filter((t) => !TIPOS_EJ[t]).sort()];
@@ -421,7 +434,13 @@ function ejFiltrados({ texto = '', tipo = '' } = {}) {
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-const miniEj = (ej) => `<span class="ej-img" style="--t:${colorTipo(ej.tipo)}${ej.imagen ? `;background-image:url(${ej.imagen})` : ''}">${ej.imagen ? '' : '<svg viewBox="0 0 40 26"><rect x="1" y="1" width="38" height="24" rx="1"/><path d="M20 1v24"/><circle cx="20" cy="13" r="4"/></svg>'}</span>`;
+// Gráfico del ejercicio: imagen subida, pizarra o nada.
+function graficoEj(ej, clase = '') {
+  if (ej.imagen) return `<img class="graf-img ${clase}" src="${ej.imagen}" alt="">`;
+  if (ej.dibujo?.length) return svgPista(ej.dibujo, { clase });
+  return '';
+}
+const miniEj = (ej) => `<span class="ej-img" style="--t:${colorTipo(ej.tipo)}">${graficoEj(ej) || '<svg viewBox="0 0 40 26" class="ej-vacio"><rect x="1" y="1" width="38" height="24" rx="1"/><path d="M20 1v24"/><circle cx="20" cy="13" r="4"/></svg>'}</span>`;
 
 function htmlListaEj() {
   const l = ejFiltrados(filtroEj);
@@ -436,7 +455,7 @@ function htmlListaEj() {
         const n = usosEjercicio(ej.id).length;
         return `<button type="button" class="ej-card" data-ej="${ej.id}" style="--t:${colorTipo(ej.tipo)}">
           ${miniEj(ej)}<b>${esc(ej.nombre)}</b>
-          <span class="ej-meta">${ej.duracion ? `<span>${ej.duracion}′</span>` : ''}${n ? `<span>${n} ${n === 1 ? 'sesión' : 'sesiones'}</span>` : ''}</span>
+          <span class="ej-meta">${ej.duracion ? `<span>${ej.duracion}′</span>` : ''}${ej.estructura ? `<span>${esc(ej.estructura)}</span>` : ''}${ej.dimensiones ? `<span>${esc(ej.dimensiones)}</span>` : ''}${n ? `<span class="usos-n">${n} ${n === 1 ? 'sesión' : 'sesiones'}</span>` : ''}</span>
         </button>`;
       }).join('')}</div>
     </section>`;
@@ -459,32 +478,31 @@ function htmlEjercicios() {
 const opcionesTipoEj = (sel) => [...new Set([...Object.keys(TIPOS_EJ), ...ejercicios.map((x) => x.tipo).filter(Boolean)])]
   .map((t) => `<option value="${esc(t)}" ${t === sel ? 'selected' : ''}>${esc(t)}</option>`).join('');
 
-// Ficha de un ejercicio. `alGuardar` recibe el ejercicio guardado.
-function abrirEjercicio(ej, alGuardar) {
+// Ficha de un ejercicio con el formato de la hoja de sesión:
+// tiempo, estructura, dimensiones, descripción y descripción gráfica (pizarra).
+function abrirEjercicio(ej, { alGuardar, alCancelar, tipo } = {}) {
   const nuevo = !ej;
-  const w = ej ? { ...ej } : { id: uid(), equipoId: E.id, nombre: '', tipo: filtroEj.tipo || 'Táctica', duracion: 15, jugadores: '', espacio: '', material: '', descripcion: '', variantes: '', imagen: '', creado: Date.now() };
+  const w = completarEjercicio(ej ? structuredClone(ej) : { id: uid(), equipoId: E.id, nombre: '', tipo: tipo || filtroEj.tipo || 'Táctica', duracion: 15, estructura: '', dimensiones: '', descripcion: '', imagen: '', dibujo: [], creado: Date.now() });
   const usos = nuevo ? [] : usosEjercicio(w.id).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const caja = abrirModal('<form class="form-modal" id="f-ej"></form>');
-  caja.classList.add('ancha');
+  caja.classList.add('muy-ancha');
   const f = caja.querySelector('form');
+  let guardado = false;
+  modal.onCerrar = () => { if (!guardado) alCancelar?.(); };
   const pintar = () => {
     f.innerHTML = `
       <input name="nombre" value="${esc(w.nombre)}" placeholder="Nombre del ejercicio" class="ej-nombre-in" required maxlength="100" ${nuevo ? 'autofocus' : ''} aria-label="Nombre">
-      <div class="rejilla-3">
+      <div class="rejilla-4">
         <label class="campo"><span>Tipo</span><select name="tipo">${opcionesTipoEj(w.tipo)}<option value="__otro">Otro…</option></select></label>
-        <label class="campo"><span>Duración (min)</span><input type="number" name="duracion" value="${esc(w.duracion ?? '')}" min="0" max="240"></label>
-        <label class="campo"><span>Jugadores</span><input name="jugadores" value="${esc(w.jugadores)}" placeholder="4x4 + porteros"></label>
-        <label class="campo"><span>Espacio</span><input name="espacio" value="${esc(w.espacio)}" placeholder="Media pista"></label>
-        <label class="campo span-2"><span>Material</span><input name="material" value="${esc(w.material)}"></label>
+        <label class="campo"><span>Tiempo (min)</span><input type="number" name="duracion" value="${esc(w.duracion ?? '')}" min="0" max="240"></label>
+        <label class="campo"><span>Estructura</span><input name="estructura" value="${esc(w.estructura)}" placeholder="3x2 / 4x4"></label>
+        <label class="campo"><span>Dimensiones</span><input name="dimensiones" value="${esc(w.dimensiones)}" placeholder="40x20"></label>
       </div>
       <div class="ej-cuerpo">
-        <div class="ej-textos">
-          <label class="campo"><span>Descripción</span><textarea name="descripcion" rows="6">${esc(w.descripcion)}</textarea></label>
-          <label class="campo"><span>Variantes y consignas</span><textarea name="variantes" rows="3">${esc(w.variantes)}</textarea></label>
-        </div>
-        <div class="campo ej-imagen-campo"><span>Imagen</span>
-          <label class="ej-imagen${w.imagen ? ' con' : ''}" ${w.imagen ? `style="background-image:url(${w.imagen})"` : ''}>${w.imagen ? '' : '＋ Añadir imagen'}<input type="file" accept="image/*" data-img hidden></label>
-          ${w.imagen ? '<button type="button" class="btn peq" data-quitar-img>Quitar imagen</button>' : ''}
+        <label class="campo"><span>Descripción</span><textarea name="descripcion" rows="14" placeholder="- Premisas ofensivas…&#10;- Premisas defensivas…">${esc(w.descripcion)}</textarea></label>
+        <div class="campo"><span>Descripción gráfica</span>
+          ${w.imagen ? `<img class="graf-img" src="${w.imagen}" alt=""><div class="fila"><button type="button" class="btn peq" data-quitar-img>Quitar imagen y usar la pizarra</button></div>`
+            : `<div class="pizarra" id="pz"></div><div class="fila"><label class="btn peq">Subir una imagen en su lugar<input type="file" accept="image/*" data-img hidden></label></div>`}
         </div>
       </div>
       ${usos.length ? `<h4 class="sec-t">Sesiones <span class="cuenta">${usos.length}</span></h4><ul class="usos">${usos.map((ev) => `<li>${fechaCorta(ev.fecha)} · ${esc(tituloEv(ev))}</li>`).join('')}</ul>` : ''}
@@ -494,10 +512,12 @@ function abrirEjercicio(ej, alGuardar) {
         <button type="button" class="btn" data-x>Cancelar</button>
         <button class="btn prim">${nuevo ? 'Crear' : 'Guardar'}</button>
       </div>`;
+    const pz = f.querySelector('#pz');
+    if (pz) editorPizarra(pz, w.dibujo);
   };
   const leer = () => {
     const d = new FormData(f);
-    for (const k of ['nombre', 'jugadores', 'espacio', 'material', 'descripcion', 'variantes']) w[k] = (d.get(k) || '').trim();
+    for (const k of ['nombre', 'estructura', 'dimensiones', 'descripcion']) w[k] = (d.get(k) || '').trim();
     const t = d.get('tipo');
     if (t && t !== '__otro') w.tipo = t;
     w.duracion = num(d.get('duracion'));
@@ -523,18 +543,99 @@ function abrirEjercicio(ej, alGuardar) {
       for (const ev of usos) { ev.ejercicios = ev.ejercicios.filter((it) => it.ejercicioId !== w.id); await almacen.poner('eventos', ev); }
       ejercicios = ejercicios.filter((x) => x.id !== w.id);
       await almacen.quitar('ejercicios', w.id);
+      guardado = true;
       cerrarModal();
-      pintarVista();
+      if (alCancelar) alCancelar(); else pintarVista();
     }
   });
   f.onsubmit = async (e) => {
     e.preventDefault();
     leer();
     if (nuevo) ejercicios.push(w); else Object.assign(ej, w);
-    await almacen.poner('ejercicios', nuevo ? w : ej);
+    const obj = nuevo ? w : ej;
+    await almacen.poner('ejercicios', obj);
+    guardado = true;
     cerrarModal();
-    if (alGuardar) alGuardar(nuevo ? w : ej); else pintarVista();
+    if (alGuardar) alGuardar(obj); else pintarVista();
   };
+}
+
+// ---------------------------------------------------------------------------
+// Hoja de sesión de entrenamiento
+// ---------------------------------------------------------------------------
+const aMin = (h) => { const m = /^(\d{1,2}):(\d{2})/.exec(h || ''); return m ? +m[1] * 60 + +m[2] : null; };
+const aHora = (n) => `${String(Math.floor(n / 60) % 24).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+
+// Las tareas de la sesión, ordenadas por fase (sin cambiar el orden dentro de cada fase).
+function ordenarSesion(w) {
+  w.ejercicios = w.ejercicios.map((it, i) => [it, i]).sort((a, b) => FASES.indexOf(a[0].fase) - FASES.indexOf(b[0].fase) || a[1] - b[1]).map(([it]) => it);
+}
+
+function horarios(w) {
+  let t = aMin(w.hora);
+  return w.ejercicios.map((it) => {
+    if (t == null) return null;
+    const r = { ini: aHora(t), fin: aHora(t + (+it.duracion || 0)) };
+    t += +it.duracion || 0;
+    return r;
+  });
+}
+
+// Color de las franjas de la hoja: el del equipo, con texto blanco o negro según su claridad.
+function coloresHoja() {
+  const m = /^#?([0-9a-f]{6})$/i.exec(E.color || '');
+  const n = m ? parseInt(m[1], 16) : 0x1f7a3a;
+  const lum = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  return `--h:${m ? '#' + m[1] : '#1f7a3a'};--h-tinta:${lum > 0.55 ? '#111' : '#fff'}`;
+}
+
+function htmlHoja(w) {
+  const d = deIso(w.fecha);
+  const fecha = `${String(d.getDate()).padStart(2, '0')}-${MESES[d.getMonth()].slice(0, 3)}`;
+  const esp = (w.objEspecificos || '').split('\n').map((x) => x.replace(/^[-•·*]\s*/, '').trim()).filter(Boolean);
+  const hs = horarios(w);
+  const filas = FASES.map((fase) => {
+    const its = w.ejercicios.map((it, i) => [it, i]).filter(([it]) => it.fase === fase);
+    if (!its.length) return '';
+    return its.map(([it, i], k) => {
+      const ej = ejercicio(it.ejercicioId);
+      const g = graficoEj(ej);
+      return `<tr>
+        ${k ? '' : `<th class="h-fase" rowspan="${its.length}"><span>${fase}</span></th>`}
+        <td class="h-tiempo"><b>${+it.duracion || 0}'</b>${hs[i] ? `<span>${hs[i].ini}<br>-<br>${hs[i].fin}</span>` : ''}</td>
+        <td class="h-cen">${esc(ej.estructura || '')}</td>
+        <td class="h-cen">${esc(ej.dimensiones || '')}</td>
+        <td class="h-desc"><b>${esc(ej.nombre)}${ej.descripcion ? ':' : ''}</b>${ej.descripcion ? `<div>${esc(ej.descripcion)}</div>` : ''}</td>
+        <td class="h-graf">${g}</td>
+      </tr>`;
+    }).join('');
+  }).join('');
+  return `<article class="hoja" style="${coloresHoja()}">
+    <header class="hoja-cab"><h1>Sesión de entrenamiento</h1><div class="hoja-eq"><b>${esc(E.nombre)}</b><span>${esc(E.temporada || '')}</span></div></header>
+    <table class="hoja-t">
+      <colgroup><col style="width:8%"><col style="width:16%"><col style="width:13%"><col style="width:10%"><col style="width:12%"><col style="width:12%"><col style="width:6%"><col></colgroup>
+      <tr class="h-datos"><th>Fecha:</th><td>${fecha}</td><th>Nº Jugadores:</th><td>${esc(w.nJugadores ?? '')}</td><th>Nº Porteros:</th><td>${esc(w.nPorteros ?? '')}</td><th>Rec:</th><td>${esc(w.rec ?? '')}</td></tr>
+      <tr><th colspan="8" class="h-barra">Objetivos</th></tr>
+      <tr><td colspan="8" class="h-obj"><div class="h-obj-g">
+        <span class="h-et">Objetivos generales:</span><b>${esc(w.objGeneral || '')}</b>
+        <span class="h-et">Objetivos específicos:</span><ul>${esp.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      </div></td></tr>
+      <tr><th colspan="8" class="h-barra">Contenidos</th></tr>
+    </table>
+    <table class="hoja-c">
+      <colgroup><col class="c-fase"><col class="c-t"><col class="c-e"><col class="c-d"><col class="c-desc"><col class="c-graf"></colgroup>
+      <thead><tr><th class="h-sin"></th><th>Tiempo</th><th>Estruc</th><th>Dim</th><th>Descripción</th><th>Descripción Gráfica</th></tr></thead>
+      <tbody>${filas || '<tr><td colspan="6" class="h-vacia">Sin ejercicios</td></tr>'}</tbody>
+    </table>
+  </article>`;
+}
+
+function imprimirHoja() {
+  document.body.classList.add('imprimiendo');
+  const quitar = () => { document.body.classList.remove('imprimiendo'); window.removeEventListener('afterprint', quitar); };
+  window.addEventListener('afterprint', quitar);
+  window.print();
+  setTimeout(quitar, 1000);
 }
 
 // ---------------------------------------------------------------------------
@@ -553,7 +654,12 @@ function elegirTipo(fecha) {
 
 function completarEvento(ev) {
   if (ev.tipo === 'partido') { ev.rival ??= ''; ev.condicion ??= 'local'; ev.competicion ??= ''; ev.golesFavor ??= ''; ev.golesContra ??= ''; }
-  if (ev.tipo === 'entrenamiento') { ev.titulo ??= ''; ev.ejercicios ??= []; }
+  if (ev.tipo === 'entrenamiento') {
+    ev.titulo ??= ''; ev.ejercicios ??= []; ev.objGeneral ??= ''; ev.objEspecificos ??= '';
+    ev.nJugadores ??= activos().length || ''; ev.nPorteros ??= activos().filter((j) => j.pos === 'Portero').length || ''; ev.rec ??= '';
+    for (const it of ev.ejercicios) it.fase ||= faseDe(ejercicio(it.ejercicioId));
+    ordenarSesion(ev);
+  }
   if (ev.tipo === 'pliegues') { ev.titulo ??= ''; ev.medidas ??= {}; }
   return ev;
 }
@@ -563,21 +669,30 @@ function nuevoEvento(tipo, fecha) {
   return completarEvento({ id: uid(), equipoId: E.id, tipo, fecha, hora: t.hora, duracion: t.duracion, lugar: '', notas: '' });
 }
 
-function abrirEvento(ev) {
+// `est` permite volver a la ficha tras editar un ejercicio, sin perder los cambios.
+function abrirEvento(ev, est = {}) {
   const original = eventos.find((x) => x.id === ev.id);
-  const w = completarEvento(structuredClone(ev));
-  const sel = { abierto: false, texto: '', tipo: '', nuevo: false };
+  const w = est.w || completarEvento(structuredClone(ev));
+  const sel = est.sel || { fase: '', texto: '', tipo: '' };
+  let modo = est.modo || (w.tipo === 'entrenamiento' && original ? 'hoja' : 'editar');
   const caja = abrirModal('<div id="ed-evento" class="ed-evento"></div>');
-  caja.classList.add('ancha');
   const box = caja.querySelector('#ed-evento');
-  const pintar = () => { const sc = caja.scrollTop; box.innerHTML = htmlEvento(w, !original, sel); caja.scrollTop = sc; };
+  const pintar = () => {
+    const sc = caja.scrollTop;
+    caja.classList.toggle('muy-ancha', w.tipo === 'entrenamiento');
+    caja.classList.toggle('ancha', w.tipo !== 'entrenamiento');
+    caja.classList.toggle('con-hoja', modo === 'hoja');
+    box.innerHTML = modo === 'hoja' ? htmlVistaHoja(w) : htmlEvento(w, !original, sel);
+    caja.scrollTop = sc;
+  };
   pintar();
+  const volver = (m = 'editar') => () => abrirEvento(ev, { w, sel, modo: m });
 
   const guardarEv = async () => {
     if (!w.fecha) { aviso('Falta la fecha', '#ef4444'); return false; }
     if (w.tipo === 'pliegues') for (const [k, m] of Object.entries(w.medidas)) if (num(m.peso) === '' && num(m.pliegues) === '') delete w.medidas[k];
-    if (original) Object.assign(original, w); else eventos.push(w);
-    await almacen.poner('eventos', original || w);
+    if (eventos.find((x) => x.id === w.id)) Object.assign(eventos.find((x) => x.id === w.id), w); else eventos.push(w);
+    await almacen.poner('eventos', eventos.find((x) => x.id === w.id));
     return true;
   };
 
@@ -585,11 +700,11 @@ function abrirEvento(ev) {
     const t = e.target;
     if (t.dataset.e) {
       const k = t.dataset.e;
-      w[k] = ['duracion', 'golesFavor', 'golesContra'].includes(k) ? num(t.value) : t.value;
-      if (k === 'duracion' && $('#ses-total')) $('#ses-total').innerHTML = totalSesion(w);
+      w[k] = ['duracion', 'golesFavor', 'golesContra', 'nJugadores', 'nPorteros', 'rec'].includes(k) ? num(t.value) : t.value;
+      if ((k === 'duracion' || k === 'hora') && $('#ses-total')) actualizarTotales();
     } else if (t.dataset.si) {
       w.ejercicios[+t.closest('[data-i]').dataset.i].duracion = num(t.value);
-      $('#ses-total').innerHTML = totalSesion(w);
+      actualizarTotales();
     } else if (t.dataset.med) {
       const m = (w.medidas[t.dataset.jug] ||= { peso: '', pliegues: '' });
       m[t.dataset.med] = num(t.value);
@@ -598,6 +713,12 @@ function abrirEvento(ev) {
       $('#sel-res').innerHTML = htmlResultadosSel(sel);
     }
   });
+  const actualizarTotales = () => {
+    $('#ses-total').innerHTML = totalSesion(w);
+    const hs = horarios(w);
+    $$('[data-i]', box).forEach((li) => { const h = hs[+li.dataset.i]; const s = li.querySelector('.si-hora'); if (s) s.textContent = h ? `${h.ini}–${h.fin}` : ''; });
+    FASES.forEach((f) => { const el = box.querySelector(`[data-fase-min="${f}"]`); if (el) el.textContent = minFase(w, f) ? `${minFase(w, f)}′` : ''; });
+  };
   box.addEventListener('change', (e) => {
     if (e.target.dataset.selk != null) { sel.tipo = e.target.value; $('#sel-res').innerHTML = htmlResultadosSel(sel); }
   });
@@ -616,7 +737,8 @@ function abrirEvento(ev) {
     }
     if (b.dataset.anadirEj) {
       const ej = ejercicio(b.dataset.anadirEj);
-      w.ejercicios.push({ ejercicioId: ej.id, duracion: ej.duracion || 10 });
+      w.ejercicios.push({ ejercicioId: ej.id, duracion: ej.duracion || 10, fase: sel.fase });
+      ordenarSesion(w);
       b.classList.add('anadido');
       setTimeout(pintar, 120);
       return;
@@ -624,22 +746,27 @@ function abrirEvento(ev) {
     const acc = b.dataset.acc;
     const i = +b.closest('[data-i]')?.dataset.i;
     if (acc === 'x') return cerrarModal();
-    if (acc === 'sel-abrir') { sel.abierto = !sel.abierto; sel.nuevo = false; pintar(); if (sel.abierto) box.querySelector('[data-selt]')?.focus(); return; }
-    if (acc === 'nuevo-ej-in') { sel.nuevo = !sel.nuevo; sel.abierto = false; pintar(); if (sel.nuevo) box.querySelector('[data-nej=nombre]')?.focus(); return; }
-    if (acc === 'crear-ej-in') {
-      const nombre = box.querySelector('[data-nej=nombre]').value.trim();
-      if (!nombre) return box.querySelector('[data-nej=nombre]').focus();
-      const ej = { id: uid(), equipoId: E.id, nombre, tipo: box.querySelector('[data-nej=tipo]').value, duracion: num(box.querySelector('[data-nej=duracion]').value) || 10,
-        jugadores: '', espacio: '', material: '', descripcion: box.querySelector('[data-nej=descripcion]').value.trim(), variantes: '', imagen: '', creado: Date.now() };
-      ejercicios.push(ej);
-      await almacen.poner('ejercicios', ej);
-      w.ejercicios.push({ ejercicioId: ej.id, duracion: ej.duracion });
-      sel.nuevo = false;
-      aviso('Ejercicio creado y añadido');
-      return pintar();
+    if (acc === 'ver-hoja') { modo = 'hoja'; return pintar(); }
+    if (acc === 'editar-ses') { modo = 'editar'; return pintar(); }
+    if (acc === 'imprimir') return imprimirHoja();
+    if (acc === 'sel-abrir') {
+      sel.fase = sel.fase === b.dataset.fase ? '' : b.dataset.fase;
+      pintar();
+      if (sel.fase) box.querySelector('[data-selt]')?.focus();
+      return;
     }
+    if (acc === 'nuevo-ej-fase') {
+      const fase = b.dataset.fase;
+      return abrirEjercicio(null, {
+        tipo: fase === 'Parte principal' ? 'Táctica' : fase,
+        alGuardar: (ej) => { w.ejercicios.push({ ejercicioId: ej.id, duracion: ej.duracion || 10, fase }); ordenarSesion(w); volver()(); },
+        alCancelar: volver(),
+      });
+    }
+    if (acc === 'editar-ej') return abrirEjercicio(ejercicio(w.ejercicios[i].ejercicioId), { alGuardar: volver(), alCancelar: volver() });
     if (acc === 'si-subir' || acc === 'si-bajar') {
       const j = acc === 'si-subir' ? i - 1 : i + 1;
+      if (w.ejercicios[j]?.fase !== w.ejercicios[i].fase) return;
       [w.ejercicios[i], w.ejercicios[j]] = [w.ejercicios[j], w.ejercicios[i]];
       return pintar();
     }
@@ -653,14 +780,15 @@ function abrirEvento(ev) {
     }
     if (acc === 'guardar') {
       if (!(await guardarEv())) return;
-      cerrarModal();
       aviso('Guardado');
-      return pintarVista();
+      pintarVista();
+      if (w.tipo === 'entrenamiento') { modo = 'hoja'; return pintar(); }
+      return cerrarModal();
     }
     if (acc === 'analisis') {
       if (!(await guardarEv())) return;
       cerrarModal();
-      const ev2 = original || w;
+      const ev2 = eventos.find((x) => x.id === w.id);
       if (ev2.analisisId && (await almacen.leer(ev2.analisisId))) return abrirProyecto(ev2.analisisId);
       mostrarAnalisis(E, { guardarEquipo, alCerrar: () => pintarVista() });
       ev2.analisisId = await crearAnalisis(`${tituloEv(ev2)} · ${fechaCorta(ev2.fecha)}`, { eventoId: ev2.id });
@@ -669,10 +797,22 @@ function abrirEvento(ev) {
   });
 }
 
+const minFase = (w, f) => w.ejercicios.filter((it) => it.fase === f).reduce((a, it) => a + (+it.duracion || 0), 0);
 const totalSesion = (w) => {
   const t = minutosSesion(w);
   return `<b class="${w.duracion && t > w.duracion ? 'pasa' : ''}">${t}</b> / ${w.duracion || 0} min`;
 };
+
+function htmlVistaHoja(w) {
+  return `
+    <div class="hoja-acc">
+      <button type="button" class="btn" data-acc="editar-ses">✎ Editar sesión</button>
+      <button type="button" class="btn" data-acc="imprimir">Imprimir / PDF</button>
+      <span class="espacio"></span>
+      <button type="button" class="btn prim" data-acc="x">Cerrar</button>
+    </div>
+    <div class="hoja-papel">${htmlHoja(w)}</div>`;
+}
 
 function htmlResultadosSel(sel) {
   const l = ejFiltrados(sel);
@@ -680,6 +820,49 @@ function htmlResultadosSel(sel) {
   if (!l.length) return '<div class="vacio peq">Sin resultados</div>';
   return l.map((ej) => `<button type="button" class="sel-ej" data-anadir-ej="${ej.id}" style="--t:${colorTipo(ej.tipo)}">
     ${miniEj(ej)}<span class="sel-nombre">${esc(ej.nombre)}</span><span class="tipo-chip">${esc(ej.tipo || '')}</span>${ej.duracion ? `<span class="sel-min">${ej.duracion}′</span>` : ''}<span class="sel-mas">＋</span></button>`).join('');
+}
+
+function htmlSesionEd(w, sel) {
+  const hs = horarios(w);
+  return `
+    <div class="rejilla-4">
+      <label class="campo"><span>Nº jugadores</span><input data-e="nJugadores" type="number" min="0" value="${esc(w.nJugadores)}"></label>
+      <label class="campo"><span>Nº porteros</span><input data-e="nPorteros" type="number" min="0" value="${esc(w.nPorteros)}"></label>
+      <label class="campo" title="Jugadores en recuperación"><span>Rec</span><input data-e="rec" type="number" min="0" value="${esc(w.rec)}"></label>
+      <label class="campo"><span>Lugar</span><input data-e="lugar" value="${esc(w.lugar)}"></label>
+    </div>
+    <h4 class="sec-t sec-barra">Objetivos</h4>
+    <label class="campo"><span>Objetivos generales</span><input data-e="objGeneral" value="${esc(w.objGeneral)}" maxlength="160" placeholder="MdJ ofensivo: ataque 3-1" autofocus></label>
+    <label class="campo"><span>Objetivos específicos</span><textarea data-e="objEspecificos" rows="4" placeholder="Uno por línea">${esc(w.objEspecificos)}</textarea></label>
+    <div class="sesion-cab sec-barra"><h4>Contenidos</h4><span class="ses-total" id="ses-total">${totalSesion(w)}</span></div>
+    ${FASES.map((fase) => {
+      const its = w.ejercicios.map((it, i) => [it, i]).filter(([it]) => it.fase === fase);
+      return `<section class="fase-ed">
+        <div class="fase-cab"><h5>${fase}</h5><span class="fase-min" data-fase-min="${fase}">${minFase(w, fase) ? minFase(w, fase) + '′' : ''}</span>
+          <span class="espacio"></span>
+          <button type="button" class="btn peq${sel.fase === fase ? ' activo' : ''}" data-acc="sel-abrir" data-fase="${fase}">＋ Del catálogo</button>
+          <button type="button" class="btn peq" data-acc="nuevo-ej-fase" data-fase="${fase}">＋ Nuevo ejercicio</button></div>
+        ${sel.fase === fase ? `<div class="selector">
+          <div class="fila"><input type="search" data-selt value="${esc(sel.texto)}" placeholder="Buscar…" aria-label="Buscar ejercicio">
+            <select data-selk aria-label="Tipo"><option value="">Todos los tipos</option>${tiposEjUsados().map((x) => `<option value="${esc(x)}" ${sel.tipo === x ? 'selected' : ''}>${esc(x || 'Sin tipo')}</option>`).join('')}</select></div>
+          <div class="sel-res" id="sel-res">${htmlResultadosSel(sel)}</div></div>` : ''}
+        ${its.length ? `<ol class="sesion">${its.map(([it, i], k) => {
+          const ej = ejercicio(it.ejercicioId);
+          return `<li class="sesion-item" data-i="${i}" style="--t:${colorTipo(ej.tipo)}">
+            <span class="si-num">${k + 1}</span>${miniEj(ej)}
+            <button type="button" class="si-info" data-acc="editar-ej" title="Editar el ejercicio"><b>${esc(ej.nombre)}</b>
+              <span class="si-meta">${ej.estructura ? `<span>${esc(ej.estructura)}</span>` : ''}${ej.dimensiones ? `<span>${esc(ej.dimensiones)}</span>` : ''}<span class="si-hora">${hs[i] ? `${hs[i].ini}–${hs[i].fin}` : ''}</span></span></button>
+            <label class="si-min"><input type="number" data-si="duracion" value="${esc(it.duracion)}" min="0" max="240" aria-label="Minutos">′</label>
+            <span class="si-acc">
+              <button type="button" class="btn icono peq" data-acc="si-subir" title="Subir" ${its[k - 1] ? '' : 'disabled'}>↑</button>
+              <button type="button" class="btn icono peq" data-acc="si-bajar" title="Bajar" ${its[k + 1] ? '' : 'disabled'}>↓</button>
+              <button type="button" class="btn icono peq peligro" data-acc="si-quitar" title="Quitar de la sesión">✕</button>
+            </span>
+          </li>`;
+        }).join('')}</ol>` : ''}
+      </section>`;
+    }).join('')}
+    <label class="campo"><span>Notas</span><textarea data-e="notas" rows="2">${esc(w.notas)}</textarea></label>`;
 }
 
 function htmlEvento(w, esNuevo, sel) {
@@ -700,43 +883,7 @@ function htmlEvento(w, esNuevo, sel) {
       <label class="campo"><span>Notas</span><textarea data-e="notas" rows="3">${esc(w.notas)}</textarea></label>
       <div class="fila"><button type="button" class="btn" data-acc="analisis">▶ ${w.analisisId ? 'Abrir análisis de vídeo' : 'Crear análisis de vídeo'}</button></div>`;
   } else if (w.tipo === 'entrenamiento') {
-    cuerpo = `
-      <div class="rejilla-3">
-        ${c('titulo', 'Título', 'maxlength="100" placeholder="Entrenamiento" autofocus', 'span-2')}
-        ${c('lugar', 'Lugar')}
-      </div>
-      <div class="sesion-cab">
-        <h4>Sesión</h4><span class="ses-total" id="ses-total">${totalSesion(w)}</span>
-        <span class="espacio"></span>
-        <button type="button" class="btn peq${sel.abierto ? ' activo' : ''}" data-acc="sel-abrir">＋ Del catálogo</button>
-        <button type="button" class="btn peq${sel.nuevo ? ' activo' : ''}" data-acc="nuevo-ej-in">＋ Nuevo ejercicio</button>
-      </div>
-      ${sel.abierto ? `<div class="selector">
-        <div class="fila"><input type="search" data-selt value="${esc(sel.texto)}" placeholder="Buscar…" aria-label="Buscar ejercicio">
-          <select data-selk aria-label="Tipo"><option value="">Todos los tipos</option>${tiposEjUsados().map((x) => `<option value="${esc(x)}" ${sel.tipo === x ? 'selected' : ''}>${esc(x || 'Sin tipo')}</option>`).join('')}</select></div>
-        <div class="sel-res" id="sel-res">${htmlResultadosSel(sel)}</div></div>` : ''}
-      ${sel.nuevo ? `<div class="selector nuevo-ej">
-        <div class="rejilla-3">
-          <label class="campo span-2"><span>Nombre</span><input data-nej="nombre" maxlength="100"></label>
-          <label class="campo"><span>Duración (min)</span><input data-nej="duracion" type="number" value="15" min="0"></label>
-          <label class="campo span-3"><span>Tipo</span><select data-nej="tipo">${opcionesTipoEj('Táctica')}</select></label>
-        </div>
-        <label class="campo"><span>Descripción</span><textarea data-nej="descripcion" rows="3"></textarea></label>
-        <div class="fila der"><button type="button" class="btn prim peq" data-acc="crear-ej-in">Crear y añadir</button></div></div>` : ''}
-      ${w.ejercicios.length ? `<ol class="sesion">${w.ejercicios.map((it, i) => {
-        const ej = ejercicio(it.ejercicioId);
-        return `<li class="sesion-item" data-i="${i}" style="--t:${colorTipo(ej.tipo)}">
-          <span class="si-num">${i + 1}</span>${miniEj(ej)}
-          <span class="si-info"><b>${esc(ej.nombre)}</b><span class="tipo-chip">${esc(ej.tipo || '')}</span></span>
-          <label class="si-min"><input type="number" data-si="duracion" value="${esc(it.duracion)}" min="0" max="240" aria-label="Minutos">′</label>
-          <span class="si-acc">
-            <button type="button" class="btn icono peq" data-acc="si-subir" title="Subir" ${i ? '' : 'disabled'}>↑</button>
-            <button type="button" class="btn icono peq" data-acc="si-bajar" title="Bajar" ${i < w.ejercicios.length - 1 ? '' : 'disabled'}>↓</button>
-            <button type="button" class="btn icono peq peligro" data-acc="si-quitar" title="Quitar de la sesión">✕</button>
-          </span>
-        </li>`;
-      }).join('')}</ol>` : '<div class="vacio peq">Sin ejercicios</div>'}
-      <label class="campo"><span>Notas</span><textarea data-e="notas" rows="2">${esc(w.notas)}</textarea></label>`;
+    cuerpo = htmlSesionEd(w, sel);
   } else {
     const js = activos();
     cuerpo = `
@@ -754,7 +901,7 @@ function htmlEvento(w, esNuevo, sel) {
     </div>
     <div class="rejilla-3 ev-cuando">
       ${c('fecha', 'Fecha', 'type="date" required')}
-      ${c('hora', 'Hora', 'type="time"')}
+      ${c('hora', w.tipo === 'entrenamiento' ? 'Hora de inicio' : 'Hora', 'type="time"')}
       ${c('duracion', 'Duración (min)', 'type="number" min="0" max="600"')}
     </div>
     ${cuerpo}
@@ -762,6 +909,7 @@ function htmlEvento(w, esNuevo, sel) {
       ${esNuevo ? '' : '<button type="button" class="btn peligro" data-acc="borrar">Borrar</button>'}
       <span class="espacio"></span>
       <button type="button" class="btn" data-acc="x">Cancelar</button>
+      ${w.tipo === 'entrenamiento' && !esNuevo ? '<button type="button" class="btn" data-acc="ver-hoja">Ver hoja</button>' : ''}
       <button type="button" class="btn prim" data-acc="guardar">${esNuevo ? 'Añadir al calendario' : 'Guardar'}</button>
     </div>`;
 }

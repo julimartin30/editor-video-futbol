@@ -12,13 +12,13 @@ Funciona entera en el navegador. No hay servidor ni cuentas, y **los vídeos no 
 2. **Calendario.** Al entrar en un equipo se abre su calendario mensual. A la izquierda de cada semana está su número: púlsalo para ir a esa semana.
 3. **Botón ＋** (abajo a la derecha, también al pulsar un día): añade un evento.
    - **Partido**: rival, local o visitante, competición, lugar, resultado y notas. Desde el partido puedes crear o abrir su **análisis de vídeo**.
-   - **Entrenamiento**: título, lugar y la **sesión**: ejercicios del catálogo («＋ Del catálogo», con búsqueda y filtro por tipo) o nuevos («＋ Nuevo ejercicio», que también se guardan en el catálogo). Se ordenan con ↑ ↓, cada uno con sus minutos, y se ve el total frente a la duración del entrenamiento.
+   - **Entrenamiento**: se ve como una **hoja de sesión** (fecha, nº de jugadores, nº de porteros y jugadores en recuperación; objetivos generales y específicos; y contenidos con tiempo y horario, estructura, dimensiones, descripción y descripción gráfica), agrupada en **Calentamiento**, **Parte principal** y **Vuelta a la calma**. Se imprime o se guarda en PDF con «Imprimir / PDF». Con «Editar sesión» se añaden ejercicios a cada fase, del catálogo o nuevos, se ordenan con ↑ ↓ y se ajustan sus minutos; los horarios se calculan desde la hora de inicio.
    - **Pliegues**: peso y suma de pliegues de cada jugador.
 4. **Menú lateral**:
    - **Análisis de vídeo**: el editor de cortes (ver abajo), con los análisis del equipo.
    - **Plantilla**: fichas de los jugadores por posición, con foto, dorsal, edad, altura, peso y último Σ de pliegues. Cada ficha guarda también lateralidad, teléfono, notas y el historial de pliegues.
    - **Semanas**: objetivo, carga (baja, media o alta), contenidos tácticos y físicos y observaciones de cada semana, junto a sus días con los partidos y entrenamientos (y los ejercicios de cada sesión).
-   - **Ejercicios**: catálogo de la temporada agrupado por tipo (calentamiento, técnica, táctica, ABP, juego reducido, situación de partido, físico, vuelta a la calma u otros propios), con búsqueda por nombre. Cada ejercicio tiene duración, jugadores, espacio, material, descripción, variantes, una imagen y la lista de sesiones donde se ha usado.
+   - **Ejercicios**: catálogo de la temporada agrupado por tipo, con búsqueda por nombre. Cada ejercicio tiene el formato de la hoja: tiempo, estructura (por ejemplo 3x2 / 4x4), dimensiones (40x20), descripción y **descripción gráfica**, que se dibuja en una pizarra de pista de fútbol sala con jugadores de dos equipos, porteros, comodines, balones, conos y flechas de movimiento, pase y conducción (o se sustituye por una imagen).
 
 Si ya usabas el editor de vídeo, al abrir esta versión tus análisis y tu plantilla pasan a un equipo llamado «Mi equipo», que puedes renombrar.
 
@@ -105,6 +105,7 @@ css/editor.css        Estilos generales y del editor de vídeo
 css/club.css          Estilos de la gestión del equipo
 js/club.js            Equipos, calendario, eventos, plantilla, semanas y ejercicios
 js/ui.js              Ventanas, fotos de jugadores y fechas
+js/pizarra.js         Pizarra de ejercicios (pista de fútbol sala en SVG)
 js/app.js             Análisis de vídeo: panel, cortes, listas, reproducción
 js/dibujo.js          Dibujos: pintado y editor
 js/exportar.js        Exportación a vídeo (canvas + MediaRecorder)
