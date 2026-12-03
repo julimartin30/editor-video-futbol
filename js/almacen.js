@@ -1,17 +1,20 @@
-// Guardado local (IndexedDB): los análisis y, cuando el navegador lo permite,
-// el acceso al archivo de vídeo para no tener que buscarlo cada vez.
+// Guardado local (IndexedDB): equipos, calendario, ejercicios, semanas, análisis
+// de vídeo y, cuando el navegador lo permite, el acceso al archivo de vídeo.
 const NOMBRE = 'analisis-video';
 let dbp = null;
 
 function abrir() {
   if (!dbp) {
     dbp = new Promise((ok, ko) => {
-      const r = indexedDB.open(NOMBRE, 2);
+      const r = indexedDB.open(NOMBRE, 3);
       r.onupgradeneeded = () => {
         const db = r.result;
         if (!db.objectStoreNames.contains('proyectos')) db.createObjectStore('proyectos', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('videos')) db.createObjectStore('videos');
         if (!db.objectStoreNames.contains('ajustes')) db.createObjectStore('ajustes');
+        for (const n of ['equipos', 'eventos', 'ejercicios', 'semanas']) {
+          if (!db.objectStoreNames.contains(n)) db.createObjectStore(n, { keyPath: 'id' });
+        }
       };
       r.onsuccess = () => ok(r.result);
       r.onerror = () => ko(r.error);
@@ -44,4 +47,8 @@ export const almacen = {
   borrarVideo: (id) => op('videos', 'readwrite', (s) => s.delete(id)),
   leerAjuste: (k) => op('ajustes', 'readonly', (s) => s.get(k)),
   guardarAjuste: (k, valor) => op('ajustes', 'readwrite', (s) => s.put(valor, k)),
+  // Equipos, eventos, ejercicios y semanas
+  todos: (tabla) => op(tabla, 'readonly', (s) => s.getAll()),
+  poner: (tabla, obj) => op(tabla, 'readwrite', (s) => s.put(obj)),
+  quitar: (tabla, id) => op(tabla, 'readwrite', (s) => s.delete(id)),
 };

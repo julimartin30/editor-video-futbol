@@ -1,8 +1,9 @@
-import { almacen } from './almacen.js?v=2026-12-03.1';
-import { dibujarFormas, EditorDibujo, rectContenido } from './dibujo.js?v=2026-12-03.1';
-import { exportarVideo, puedeExportar, formasVisibles, duracionTotal } from './exportar.js?v=2026-12-03.1';
-import { iniciarDivisores } from './divisores.js?v=2026-12-03.1';
-import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo } from './util.js?v=2026-12-03.1';
+import { almacen } from './almacen.js?v=2026-12-03.2';
+import { dibujarFormas, EditorDibujo, rectContenido } from './dibujo.js?v=2026-12-03.2';
+import { exportarVideo, puedeExportar, formasVisibles, duracionTotal } from './exportar.js?v=2026-12-03.2';
+import { iniciarDivisores } from './divisores.js?v=2026-12-03.2';
+import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo } from './util.js?v=2026-12-03.2';
+import { modal, abrirModal, cerrarModal, pedirTexto, POSICIONES, ordenDorsal, avatarJug, reducirImagen } from './ui.js?v=2026-12-03.2';
 
 // ---------------------------------------------------------------------------
 // Panel por defecto: [nombre, color, tecla, grupo, segundos antes, segundos después, modo]
@@ -20,7 +21,7 @@ const PANEL_DEFECTO = [
   ['Incorporaciones de portero', COLOR_GRUPO['Situaciones especiales'], '8', 'Situaciones especiales', 8, 6],
 ];
 const VERSION_PANEL = 3;
-const VERSION_APP = '2026-12-03.1'; // cambiar también los ?v= de index.html y de los import al publicar
+const VERSION_APP = '2026-12-03.2'; // cambiar también los ?v= de index.html y de los import al publicar
 
 const panelPorDefecto = () =>
   PANEL_DEFECTO.map(([nombre, color, tecla, grupo, antes, despues, modo]) => ({
@@ -46,7 +47,10 @@ let P = null; // análisis abierto
 let fuente = null; // { url, local }
 let sinCors = false; // vídeo por URL sin permiso para leer la imagen (no hay miniaturas ni exportación)
 let pestana = 'cortes';
-let plantilla = []; // jugadores del equipo (común a todos los análisis)
+let plantilla = []; // jugadores del equipo abierto (equipo.jugadores)
+let equipo = null; // equipo abierto
+let alGuardarEquipo = () => {};
+let alCerrarAnalisis = () => {};
 const secAbiertas = new Set(['recorte']); // secciones desplegadas del editor de corte
 let clipAbierto = null;
 const filtros = { cat: '', orden: 'cat', texto: '', jug: '' };
@@ -81,42 +85,6 @@ function toast(txt, color) {
   t.classList.add('entra');
   clearTimeout(tToast);
   tToast = setTimeout(() => (t.hidden = true), 2200);
-}
-
-const modal = $('#modal');
-function abrirModal(html) {
-  $('#modal-caja').innerHTML = html;
-  modal.hidden = false;
-  const f = $('#modal-caja').querySelector('[autofocus], input, textarea, select, button.prim');
-  f?.focus();
-  return $('#modal-caja');
-}
-function cerrarModal() {
-  modal.hidden = true;
-  $('#modal-caja').innerHTML = '';
-  modal.onCerrar?.();
-  modal.onCerrar = null;
-}
-modal.addEventListener('pointerdown', (e) => { if (e.target === modal && !modal.dataset.fijo) cerrarModal(); });
-
-function pedirTexto(titulo, valor = '', { multilinea = false, aceptar = 'Aceptar', ayuda = '' } = {}) {
-  return new Promise((ok) => {
-    const caja = abrirModal(`
-      <form class="form-modal">
-        <h3>${esc(titulo)}</h3>
-        ${ayuda ? `<p class="muted">${esc(ayuda)}</p>` : ''}
-        ${multilinea ? `<textarea name="t" rows="3" autofocus>${esc(valor)}</textarea>` : `<input name="t" value="${esc(valor)}" autofocus>`}
-        <div class="fila der"><button type="button" class="btn" data-x>Cancelar</button><button class="btn prim">${esc(aceptar)}</button></div>
-      </form>`);
-    const campo = caja.querySelector('[name=t]');
-    campo.select?.();
-    let resuelto = false;
-    const fin = (r) => { if (!resuelto) { resuelto = true; ok(r); } };
-    modal.onCerrar = () => fin(null);
-    caja.querySelector('[data-x]').onclick = () => cerrarModal();
-    caja.querySelector('form').onsubmit = (e) => { e.preventDefault(); fin(campo.value); cerrarModal(); };
-    if (multilinea) campo.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); caja.querySelector('form').requestSubmit(); } });
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -199,7 +167,8 @@ function migrarV1(p) {
 // Pantalla de inicio
 // ---------------------------------------------------------------------------
 async function pintarInicio() {
-  const ps = (await almacen.lista()).sort((a, b) => b.modificado - a.modificado);
+  if (!equipo) return;
+  const ps = (await almacen.lista()).filter((p) => p.equipoId === equipo.id).sort((a, b) => b.modificado - a.modificado);
   $('#lista-proyectos').innerHTML = ps.length
     ? ps.map((p) => {
         const mini = p.clips.find((c) => c.miniatura)?.miniatura;
@@ -237,10 +206,27 @@ $('#btn-nuevo').addEventListener('click', async () => {
   const hoy = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
   const nombre = await pedirTexto('Nuevo análisis', `Partido ${hoy}`, { aceptar: 'Crear' });
   if (nombre === null) return;
-  const p = normalizar({ id: uid(), nombre: nombre.trim() || 'Análisis', creado: Date.now(), modificado: Date.now(), video: null, panelVersion: VERSION_PANEL });
+  crearAnalisis(nombre.trim() || 'Análisis');
+});
+
+// Crea un análisis del equipo abierto y lo abre. Devuelve su id.
+export async function crearAnalisis(nombre, extra = {}) {
+  const p = normalizar({ id: uid(), nombre, creado: Date.now(), modificado: Date.now(), video: null, panelVersion: VERSION_PANEL, equipoId: equipo.id, ...extra });
   await almacen.guardar(p);
   abrirProyecto(p.id);
-});
+  return p.id;
+}
+
+// La gestión del equipo llama a esto al entrar en «Análisis de vídeo».
+export function mostrarAnalisis(eq, { guardarEquipo, alCerrar } = {}) {
+  equipo = eq;
+  plantilla = eq.jugadores;
+  if (guardarEquipo) alGuardarEquipo = guardarEquipo;
+  if (alCerrar) alCerrarAnalisis = alCerrar;
+  return pintarInicio().catch((e) => {
+    $('#lista-proyectos').innerHTML = `<div class="vacio">No se puede guardar en este navegador (${esc(e.message)}). Prueba fuera del modo incógnito.</div>`;
+  });
+}
 
 $('#in-importar').addEventListener('change', async (e) => {
   const f = e.target.files[0];
@@ -257,6 +243,7 @@ $('#in-importar').addEventListener('change', async (e) => {
       if (n) guardarPlantilla();
     }
     delete p.plantilla;
+    p.equipoId = equipo.id;
     if (!p.id || (await almacen.leer(p.id))) {
       if (p.id && confirm(`Ya tienes «${p.nombre}». ¿Sustituirlo por el importado? (Cancelar = guardarlo como copia)`)) {
         // se sustituye
@@ -274,9 +261,9 @@ $('#in-importar').addEventListener('change', async (e) => {
 // ---------------------------------------------------------------------------
 // Abrir / cerrar análisis
 // ---------------------------------------------------------------------------
-async function abrirProyecto(id) {
+export async function abrirProyecto(id) {
   P = normalizar(await almacen.leer(id));
-  $('#inicio').hidden = true;
+  $('#club').hidden = true;
   $('#estudio').hidden = false;
   document.title = P.nombre + ' · Editor de vídeo';
   $('#nombre-proyecto').value = P.nombre;
@@ -299,9 +286,10 @@ function cerrarProyecto() {
   descargarVideo();
   P = null;
   $('#estudio').hidden = true;
-  $('#inicio').hidden = false;
-  document.title = 'Editor de vídeo · Fútbol';
+  $('#club').hidden = false;
+  document.title = (equipo?.nombre ? equipo.nombre + ' · ' : '') + 'Gestión de equipos';
   pintarInicio();
+  alCerrarAnalisis();
 }
 
 $('#btn-volver').addEventListener('click', cerrarProyecto);
@@ -966,29 +954,11 @@ function abrirEditorPanel() {
 // ---------------------------------------------------------------------------
 // Plantilla del equipo (común a todos los análisis)
 // ---------------------------------------------------------------------------
-const POSICIONES = ['', 'Portero', 'Cierre', 'Ala', 'Pívot', 'Universal'];
 const jugador = (id) => plantilla.find((j) => j.id === id) || { id, dorsal: '?', nombre: '(jugador borrado)', baja: true };
 const jugadoresActivos = () => plantilla.filter((j) => !j.baja);
-const ordenDorsal = (a, b) => (parseInt(a.dorsal) || 999) - (parseInt(b.dorsal) || 999) || a.nombre.localeCompare(b.nombre);
 const etiquetaJug = (j) => `${j.dorsal ? j.dorsal + ' · ' : ''}${j.nombre}`;
-const iniciales = (j) => (j.nombre || '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
-// Foto redonda con el dorsal en la esquina inferior derecha.
-const avatarJug = (j) => `<span class="avatar"${j.foto ? ` style="background-image:url(${j.foto})"` : ''}>${j.foto ? '' : `<i>${esc(iniciales(j))}</i>`}${j.dorsal ? `<b class="av-dorsal">${esc(j.dorsal)}</b>` : ''}</span>`;
-
-// Reduce la foto a un cuadrado pequeño (se guarda dentro de la plantilla).
-async function reducirFoto(file, lado = 192) {
-  const img = await createImageBitmap(file);
-  const m = Math.min(img.width, img.height);
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = lado;
-  // Recorte centrado en horizontal y algo alto en vertical, donde suele estar la cara.
-  cv.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) * 0.3, m, m, 0, 0, lado, lado);
-  img.close?.();
-  return cv.toDataURL('image/jpeg', 0.85);
-}
-
 function guardarPlantilla() {
-  almacen.guardarAjuste('plantilla', plantilla).catch((e) => toast('No se pudo guardar la plantilla: ' + e.message, '#ef4444'));
+  try { alGuardarEquipo(); } catch (e) { toast('No se pudo guardar la plantilla: ' + e.message, '#ef4444'); }
 }
 
 function htmlPlantilla() {
@@ -1072,7 +1042,7 @@ function abrirPlantilla() {
     const t = e.target;
     if (!t.matches('[data-foto]') || !t.files[0]) return;
     try {
-      jugador(t.closest('[data-jug]').dataset.jug).foto = await reducirFoto(t.files[0]);
+      jugador(t.closest('[data-jug]').dataset.jug).foto = await reducirImagen(t.files[0]);
       guardarPlantilla();
       pintar();
     } catch { toast('No se pudo leer la imagen', '#ef4444'); }
@@ -1844,7 +1814,4 @@ window.addEventListener('beforeunload', () => { if (P) guardar(true); });
 // ---------------------------------------------------------------------------
 const divisores = iniciarDivisores({ trabajo: $('#trabajo'), escena: $('#escena'), divV: $('#div-v'), divH: $('#div-h'), panel: $('#panel-etiquetas') });
 requestAnimationFrame(bucle);
-almacen.leerAjuste('plantilla').then((p) => { if (Array.isArray(p)) plantilla = p; }).catch(() => {});
-pintarInicio().catch((e) => {
-  $('#lista-proyectos').innerHTML = `<div class="vacio">No se puede guardar en este navegador (${esc(e.message)}). Prueba fuera del modo incógnito.</div>`;
-});
+

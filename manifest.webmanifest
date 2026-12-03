@@ -1,6 +1,6 @@
 {
-  "name": "Editor de vídeo · Fútbol",
-  "short_name": "Editor vídeo",
+  "name": "Gestión de equipos",
+  "short_name": "Equipos",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0d2236",

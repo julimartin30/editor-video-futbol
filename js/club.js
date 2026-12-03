@@ -1,0 +1,844 @@
+// Gestión del equipo: selección de equipo, calendario, eventos (partido,
+// entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
+// (app.js) es la sección «Análisis de vídeo».
+import { almacen } from './almacen.js?v=2026-12-03.2';
+import { $, $$, esc, uid } from './util.js?v=2026-12-03.2';
+import {
+  modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
+  iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad,
+} from './ui.js?v=2026-12-03.2';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.2';
+
+// ---------------------------------------------------------------------------
+// Catálogos
+// ---------------------------------------------------------------------------
+const TIPOS_EV = {
+  partido: { nombre: 'Partido', color: '#ffb627', hora: '18:00', duracion: 40 },
+  entrenamiento: { nombre: 'Entrenamiento', color: '#38c6e8', hora: '19:00', duracion: 90 },
+  pliegues: { nombre: 'Pliegues', color: '#c084fc', hora: '10:00', duracion: 60 },
+};
+const ICONO_EV = {
+  partido: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l4 2.9-1.5 4.6h-5L8 10.4z"/></svg>',
+  entrenamiento: '<svg viewBox="0 0 24 24"><path d="M5 19L12 4l7 15z"/><path d="M8.2 12.5h7.6"/></svg>',
+  pliegues: '<svg viewBox="0 0 24 24"><path d="M4 16h16M6 16v-3M10 16v-5M14 16v-3M18 16v-5"/><path d="M5 8c3-3 11-3 14 0"/></svg>',
+};
+const TIPOS_EJ = {
+  'Calentamiento': '#facc15',
+  'Técnica': '#38c6e8',
+  'Táctica': '#3b82f6',
+  'ABP': '#a855f7',
+  'Juego reducido': '#22c55e',
+  'Situación de partido': '#f97316',
+  'Físico': '#ef4444',
+  'Vuelta a la calma': '#94a3b8',
+};
+const colorTipo = (t) => TIPOS_EJ[t] || '#7591ad';
+const VISTAS = ['calendario', 'analisis', 'plantilla', 'semanas', 'ejercicios'];
+const LATERALIDAD = ['', 'Diestro', 'Zurdo', 'Ambidiestro'];
+const COLORES_EQ = ['#38c6e8', '#ffb627', '#ef4444', '#22c55e', '#a855f7', '#f1f4f7', '#3b82f6', '#f97316'];
+
+// ---------------------------------------------------------------------------
+// Estado
+// ---------------------------------------------------------------------------
+let equipos = [];
+let E = null; // equipo abierto
+let eventos = [];
+let ejercicios = [];
+let semanas = new Map(); // lunes → datos de la semana
+let vista = 'calendario';
+const ahora = new Date();
+let mes = { y: ahora.getFullYear(), m: ahora.getMonth() };
+let semanaVista = lunesDe(hoy());
+const filtroEj = { texto: '', tipo: '' };
+const vistaEl = $('#vista');
+
+const activos = () => (E?.jugadores || []).filter((j) => !j.baja).sort(ordenDorsal);
+const ejercicio = (id) => ejercicios.find((x) => x.id === id) || { id, nombre: '(ejercicio borrado)', tipo: '' };
+const temporadaActual = () => { const y = ahora.getFullYear(); return ahora.getMonth() >= 6 ? `${y}/${String(y + 1).slice(2)}` : `${y - 1}/${String(y).slice(2)}`; };
+const inicialesEq = (n) => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+const escudo = (eq) => `<span class="escudo" style="--c:${esc(eq.color || '#38c6e8')}"><i>${esc(inicialesEq(eq.nombre))}</i></span>`;
+const num = (v) => (v === '' || v == null || isNaN(+v) ? '' : +v);
+
+function tituloEv(ev) {
+  if (ev.tipo === 'partido') return `${ev.condicion === 'visitante' ? 'en' : 'vs'} ${ev.rival || 'Rival'}`;
+  if (ev.tipo === 'entrenamiento') return ev.titulo || 'Entrenamiento';
+  return ev.titulo || 'Pliegues';
+}
+const resultado = (ev) => (ev.golesFavor !== '' && ev.golesFavor != null && ev.golesContra !== '' && ev.golesContra != null ? `${ev.golesFavor}-${ev.golesContra}` : '');
+const minutosSesion = (ev) => (ev.ejercicios || []).reduce((a, it) => a + (+it.duracion || 0), 0);
+const usosEjercicio = (id) => eventos.filter((ev) => ev.tipo === 'entrenamiento' && ev.ejercicios?.some((it) => it.ejercicioId === id));
+
+function guardarEquipo() {
+  if (!E) return;
+  almacen.poner('equipos', E).catch((e) => aviso('No se pudo guardar: ' + e.message, '#ef4444'));
+}
+
+// ---------------------------------------------------------------------------
+// Navegación: #/ (equipos) · #/<equipo>/<vista>
+// ---------------------------------------------------------------------------
+function ir(eqId, v = 'calendario') { location.hash = eqId ? `#/${eqId}/${v}` : '#/'; }
+
+async function ruta() {
+  const [, eqId, v] = location.hash.split('/');
+  if (!eqId) return mostrarEquipos();
+  if (!E || E.id !== eqId) {
+    const eq = equipos.find((x) => x.id === eqId);
+    if (!eq) return ir();
+    await cargarEquipo(eq);
+  }
+  vista = VISTAS.includes(v) ? v : 'calendario';
+  if (!$('#estudio').hidden) return; // el editor de vídeo está abierto
+  pintarVista();
+}
+window.addEventListener('hashchange', ruta);
+
+async function cargarEquipo(eq) {
+  E = eq;
+  E.jugadores ||= [];
+  const [evs, ejs, sems] = await Promise.all(['eventos', 'ejercicios', 'semanas'].map((t) => almacen.todos(t)));
+  eventos = evs.filter((x) => x.equipoId === eq.id);
+  ejercicios = ejs.filter((x) => x.equipoId === eq.id);
+  semanas = new Map(sems.filter((x) => x.equipoId === eq.id).map((x) => [x.lunes, x]));
+  mes = { y: ahora.getFullYear(), m: ahora.getMonth() };
+  semanaVista = lunesDe(hoy());
+}
+
+// ---------------------------------------------------------------------------
+// Selección de equipo
+// ---------------------------------------------------------------------------
+function mostrarEquipos() {
+  E = null;
+  $('#club').hidden = true;
+  $('#equipos').hidden = false;
+  document.title = 'Gestión de equipos';
+  $('#lista-equipos').innerHTML = equipos.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((eq) => `
+    <div class="equipo-card" style="--c:${esc(eq.color)}">
+      <a href="#/${eq.id}/calendario" class="eq-abrir">${escudo(eq)}<b>${esc(eq.nombre)}</b>${eq.categoria ? `<small>${esc(eq.categoria)}</small>` : ''}</a>
+      <button type="button" class="btn icono peq eq-editar" data-editar-eq="${eq.id}" title="Editar equipo">✎</button>
+    </div>`).join('') + `
+    <button type="button" class="equipo-card nuevo" data-acc="nuevo-equipo"><span class="escudo"><i>＋</i></span><b>Nuevo equipo</b></button>`;
+}
+
+$('#lista-equipos').addEventListener('click', (e) => {
+  const ed = e.target.closest('[data-editar-eq]');
+  if (ed) return abrirEquipo(equipos.find((x) => x.id === ed.dataset.editarEq));
+  if (e.target.closest('[data-acc=nuevo-equipo]')) abrirEquipo(null);
+});
+
+function abrirEquipo(eq) {
+  const w = eq ? { ...eq } : { id: uid(), nombre: '', categoria: '', temporada: temporadaActual(), color: COLORES_EQ[equipos.length % COLORES_EQ.length], jugadores: [], creado: Date.now() };
+  const caja = abrirModal(`
+    <form class="form-modal" id="f-equipo">
+      <h3>${eq ? 'Editar equipo' : 'Nuevo equipo'}</h3>
+      <label class="campo"><span>Nombre</span><input name="nombre" value="${esc(w.nombre)}" required autofocus maxlength="80"></label>
+      <div class="rejilla-2">
+        <label class="campo"><span>Categoría</span><input name="categoria" value="${esc(w.categoria)}" maxlength="60"></label>
+        <label class="campo"><span>Temporada</span><input name="temporada" value="${esc(w.temporada)}" maxlength="20"></label>
+      </div>
+      <div class="campo"><span>Color</span><div class="colores">${COLORES_EQ.map((c) => `<label class="color-op" style="--c:${c}"><input type="radio" name="color" value="${c}" ${c === w.color ? 'checked' : ''}><span></span></label>`).join('')}
+        <input type="color" name="color-libre" value="${esc(w.color)}" title="Otro color"></div></div>
+      <div class="fila sep">
+        ${eq ? '<button type="button" class="btn peligro" data-borrar>Borrar equipo</button>' : ''}
+        <span class="espacio"></span>
+        <button type="button" class="btn" data-x>Cancelar</button>
+        <button class="btn prim">${eq ? 'Guardar' : 'Crear'}</button>
+      </div>
+    </form>`);
+  const f = caja.querySelector('form');
+  f.querySelector('[name=color-libre]').addEventListener('input', () => { $$('[name=color]', f).forEach((r) => (r.checked = false)); });
+  caja.querySelector('[data-x]').onclick = cerrarModal;
+  caja.querySelector('[data-borrar]')?.addEventListener('click', async () => {
+    if (!confirm(`¿Borrar «${eq.nombre}» con su calendario, semanas, ejercicios y plantilla? Los análisis de vídeo también se borran.`)) return;
+    for (const t of ['eventos', 'ejercicios', 'semanas']) {
+      for (const x of (await almacen.todos(t)).filter((x) => x.equipoId === eq.id)) await almacen.quitar(t, x.id);
+    }
+    for (const p of (await almacen.lista()).filter((p) => p.equipoId === eq.id)) await almacen.borrar(p.id);
+    await almacen.quitar('equipos', eq.id);
+    equipos = equipos.filter((x) => x.id !== eq.id);
+    cerrarModal();
+    mostrarEquipos();
+  });
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const d = new FormData(f);
+    w.nombre = d.get('nombre').trim() || 'Equipo';
+    w.categoria = d.get('categoria').trim();
+    w.temporada = d.get('temporada').trim();
+    w.color = d.get('color') || d.get('color-libre');
+    Object.assign(eq || w, w);
+    const obj = eq || w;
+    if (!eq) equipos.push(obj);
+    await almacen.poner('equipos', obj);
+    cerrarModal();
+    if (!eq) ir(obj.id);
+    else if (E?.id === eq.id) pintarVista();
+    else mostrarEquipos();
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Estructura del equipo abierto
+// ---------------------------------------------------------------------------
+function pintarVista() {
+  $('#equipos').hidden = true;
+  $('#club').hidden = false;
+  $('#club').style.setProperty('--eq', E.color || '#38c6e8');
+  document.title = `${E.nombre} · Gestión de equipos`;
+  $('#club-equipo').innerHTML = `${escudo(E)}<b>${esc(E.nombre)}</b><span class="cambiar" aria-hidden="true">⇄</span>`;
+  $$('#club-nav [data-vista]').forEach((a) => {
+    a.href = `#/${E.id}/${a.dataset.vista}`;
+    a.classList.toggle('activa', a.dataset.vista === vista);
+    a.toggleAttribute('aria-current', a.dataset.vista === vista);
+  });
+  const enAnalisis = vista === 'analisis';
+  $('#inicio').hidden = !enAnalisis;
+  vistaEl.hidden = enAnalisis;
+  $('#btn-mas').hidden = !['calendario', 'semanas'].includes(vista);
+  if (enAnalisis) return mostrarAnalisis(E, { guardarEquipo, alCerrar: () => pintarVista() });
+  vistaEl.innerHTML = { calendario: htmlCalendario, plantilla: htmlPlantilla, semanas: htmlSemana, ejercicios: htmlEjercicios }[vista]();
+  vistaEl.dataset.vista = vista;
+}
+
+$('#club-equipo').addEventListener('click', () => ir());
+
+// ---------------------------------------------------------------------------
+// Calendario mensual
+// ---------------------------------------------------------------------------
+function eventosDe(fecha) {
+  return eventos.filter((ev) => ev.fecha === fecha).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+}
+
+function htmlCalendario() {
+  const { y, m } = mes;
+  const primero = iso(new Date(y, m, 1));
+  const ultimo = iso(new Date(y, m + 1, 0));
+  const lunes = [];
+  for (let l = lunesDe(primero); l <= ultimo; l = sumarDias(l, 7)) lunes.push(l);
+  const h = hoy();
+  return `
+    <header class="vista-cab cal-cab">
+      <h1 class="cal-mes">${MESES[m]} <span>${y}</span></h1>
+      <div class="nav-grupo">
+        <button type="button" class="btn icono" data-cal="-1" title="Mes anterior">‹</button>
+        <button type="button" class="btn" data-cal="hoy">Hoy</button>
+        <button type="button" class="btn icono" data-cal="1" title="Mes siguiente">›</button>
+      </div>
+      <span class="espacio"></span>
+      <div class="leyenda">${Object.values(TIPOS_EV).map((t) => `<span style="--c:${t.color}">${t.nombre}</span>`).join('')}</div>
+    </header>
+    <div class="cal" style="--filas:${lunes.length}">
+      <div class="cal-dsem cal-esq"></div>
+      ${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<div class="cal-dsem">${d}</div>`).join('')}
+      ${lunes.map((l) => `
+        <button type="button" class="cal-semana${semanas.get(l)?.objetivo ? ' con-info' : ''}" data-semana="${l}" title="Ver la semana ${semanaIso(l)}">S${semanaIso(l)}</button>
+        ${[0, 1, 2, 3, 4, 5, 6].map((i) => {
+          const f = sumarDias(l, i);
+          return `<div class="cal-dia${f < primero || f > ultimo ? ' fuera' : ''}${f === h ? ' hoy' : ''}" data-fecha="${f}">
+            <span class="cal-num">${deIso(f).getDate()}</span>
+            <div class="cal-evs">${eventosDe(f).map((ev) => `<button type="button" class="ev ev-${ev.tipo}" data-ev="${ev.id}" style="--c:${TIPOS_EV[ev.tipo].color}" title="${esc(TIPOS_EV[ev.tipo].nombre + ' · ' + tituloEv(ev))}">
+              ${ev.hora ? `<b>${esc(ev.hora)}</b>` : ''}<span>${esc(tituloEv(ev))}</span>${ev.tipo === 'partido' && resultado(ev) ? `<em>${resultado(ev)}</em>` : ''}</button>`).join('')}</div>
+          </div>`;
+        }).join('')}`).join('')}
+    </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Plantilla
+// ---------------------------------------------------------------------------
+function medidas(jId) {
+  return eventos.filter((ev) => ev.tipo === 'pliegues' && ev.medidas?.[jId] && (ev.medidas[jId].peso !== '' || ev.medidas[jId].pliegues !== ''))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha))
+    .map((ev) => ({ fecha: ev.fecha, ...ev.medidas[jId] }));
+}
+
+function htmlPlantilla() {
+  const js = activos();
+  const orden = [...POSICIONES.slice(1), ''];
+  const grupos = orden.map((p) => [p, js.filter((j) => (j.pos || '') === p)]).filter(([, l]) => l.length);
+  return `
+    <header class="vista-cab">
+      <h1>Plantilla</h1><span class="cuenta">${js.length || ''}</span>
+      <span class="espacio"></span>
+      <button type="button" class="btn prim" data-acc="nuevo-jug">＋ Añadir jugador</button>
+    </header>
+    ${js.length ? grupos.map(([p, l]) => `
+      <section class="pl-grupo">
+        <h2 class="sec-t">${esc(p || 'Sin posición')} <span class="cuenta">${l.length}</span></h2>
+        <div class="fichas">${l.map((j) => {
+          const u = medidas(j.id)[0];
+          const peso = num(u?.peso) !== '' ? u.peso : j.peso;
+          const datos = [['Edad', edad(j.nacimiento), ''], ['Altura', j.altura, ' cm'], ['Peso', peso, ' kg'], ['Σ pliegues', u?.pliegues, ' mm']];
+          return `<button type="button" class="ficha-jug" data-jug="${j.id}">
+            ${avatarJug(j)}
+            <b class="fj-nombre">${esc(j.nombre || 'Sin nombre')}</b>
+            ${j.lateralidad ? `<span class="fj-lat">${esc(j.lateralidad)}</span>` : ''}
+            <dl class="fj-datos">${datos.map(([k, v, u2]) => `<div><dt>${k}</dt><dd>${v !== '' && v != null ? esc(v) + u2 : '–'}</dd></div>`).join('')}</dl>
+          </button>`;
+        }).join('')}</div>
+      </section>`).join('') : '<div class="vacio">Sin jugadores</div>'}`;
+}
+
+function abrirJugador(j) {
+  const nuevo = !j;
+  const w = j ? { ...j } : { id: uid(), dorsal: '', nombre: '', pos: '' };
+  const hist = nuevo ? [] : medidas(w.id);
+  const caja = abrirModal('<form class="form-modal" id="f-jug"></form>');
+  caja.classList.add('ancha');
+  const f = caja.querySelector('form');
+  const pintar = () => {
+    f.innerHTML = `
+      <div class="jug-cab">
+        <label class="foto-jug grande" title="${w.foto ? 'Cambiar foto' : 'Añadir foto'}">${avatarJug(w)}<input type="file" accept="image/*" data-foto hidden></label>
+        <div class="jug-cab-campos">
+          <input name="nombre" value="${esc(w.nombre)}" placeholder="Nombre y apellidos" class="jug-nombre-in" ${nuevo ? 'autofocus' : ''} maxlength="80" aria-label="Nombre">
+          <div class="fila">
+            <label class="campo-in">Dorsal <input name="dorsal" value="${esc(w.dorsal)}" class="dorsal" maxlength="3"></label>
+            ${w.foto ? '<button type="button" class="btn peq" data-quitar-foto>Sin foto</button>' : ''}
+          </div>
+        </div>
+      </div>
+      <div class="rejilla-3">
+        <label class="campo"><span>Posición</span><select name="pos">${POSICIONES.map((p) => `<option value="${p}" ${p === (w.pos || '') ? 'selected' : ''}>${p || '—'}</option>`).join('')}</select></label>
+        <label class="campo"><span>Lateralidad</span><select name="lateralidad">${LATERALIDAD.map((p) => `<option value="${p}" ${p === (w.lateralidad || '') ? 'selected' : ''}>${p || '—'}</option>`).join('')}</select></label>
+        <label class="campo"><span>Fecha de nacimiento</span><input type="date" name="nacimiento" value="${esc(w.nacimiento || '')}"></label>
+        <label class="campo"><span>Altura (cm)</span><input type="number" name="altura" value="${esc(w.altura ?? '')}" min="100" max="230"></label>
+        <label class="campo"><span>Peso (kg)</span><input type="number" name="peso" value="${esc(w.peso ?? '')}" min="30" max="150" step="0.1"></label>
+        <label class="campo"><span>Teléfono</span><input type="tel" name="telefono" value="${esc(w.telefono || '')}"></label>
+      </div>
+      <label class="campo"><span>Notas</span><textarea name="notas" rows="3">${esc(w.notas || '')}</textarea></label>
+      ${hist.length ? `<h4 class="sec-t">Pliegues</h4><table class="tabla"><tr><th>Fecha</th><th>Peso</th><th>Σ pliegues</th></tr>
+        ${hist.map((m) => `<tr><td>${fechaCorta(m.fecha)} ${deIso(m.fecha).getFullYear()}</td><td>${m.peso !== '' ? esc(m.peso) + ' kg' : '–'}</td><td>${m.pliegues !== '' ? esc(m.pliegues) + ' mm' : '–'}</td></tr>`).join('')}</table>` : ''}
+      <div class="fila sep">
+        ${nuevo ? '' : '<button type="button" class="btn peligro" data-baja>Quitar de la plantilla</button>'}
+        <span class="espacio"></span>
+        <button type="button" class="btn" data-x>Cancelar</button>
+        <button class="btn prim">${nuevo ? 'Añadir' : 'Guardar'}</button>
+      </div>`;
+  };
+  const leer = () => {
+    const d = new FormData(f);
+    for (const k of ['nombre', 'dorsal', 'pos', 'lateralidad', 'nacimiento', 'telefono', 'notas']) w[k] = (d.get(k) || '').trim();
+    w.altura = num(d.get('altura'));
+    w.peso = num(d.get('peso'));
+  };
+  pintar();
+  f.addEventListener('change', async (e) => {
+    if (!e.target.matches('[data-foto]') || !e.target.files[0]) return;
+    leer();
+    try { w.foto = await reducirImagen(e.target.files[0]); } catch { aviso('No se pudo leer la imagen', '#ef4444'); }
+    pintar();
+  });
+  f.addEventListener('click', (e) => {
+    if (e.target.closest('[data-x]')) return cerrarModal();
+    if (e.target.closest('[data-quitar-foto]')) { leer(); delete w.foto; return pintar(); }
+    if (e.target.closest('[data-baja]')) {
+      if (!confirm(`¿Quitar a ${w.nombre || 'este jugador'} de la plantilla? En los cortes de vídeo donde ya está marcado se seguirá viendo.`)) return;
+      j.baja = true;
+      guardarEquipo();
+      cerrarModal();
+      pintarVista();
+    }
+  });
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    leer();
+    if (nuevo) E.jugadores.push(w);
+    else Object.assign(j, w);
+    guardarEquipo();
+    cerrarModal();
+    pintarVista();
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Semanas
+// ---------------------------------------------------------------------------
+function semana(l) {
+  return semanas.get(l) || { id: `${E.id}_${l}`, equipoId: E.id, lunes: l, objetivo: '', carga: '', tactico: '', fisico: '', notas: '' };
+}
+
+function htmlSemana() {
+  const l = semanaVista;
+  const s = semana(l);
+  const h = hoy();
+  const conInfo = [...semanas.values()].filter((x) => x.objetivo || x.tactico || x.fisico || x.notas).sort((a, b) => a.lunes.localeCompare(b.lunes));
+  return `
+    <header class="vista-cab">
+      <h1>Semana ${semanaIso(l)}</h1>
+      <span class="sem-fechas">${fechaCorta(l)} – ${fechaCorta(sumarDias(l, 6))}</span>
+      <div class="nav-grupo">
+        <button type="button" class="btn icono" data-semnav="-1" title="Semana anterior">‹</button>
+        <button type="button" class="btn" data-semnav="hoy">Esta semana</button>
+        <button type="button" class="btn icono" data-semnav="1" title="Semana siguiente">›</button>
+      </div>
+      <span class="espacio"></span>
+      ${conInfo.length ? `<select data-sem-ir aria-label="Ir a una semana"><option value="">Semanas planificadas…</option>
+        ${conInfo.map((x) => `<option value="${x.lunes}" ${x.lunes === l ? 'selected' : ''}>S${semanaIso(x.lunes)} · ${fechaCorta(x.lunes)}${x.objetivo ? ' · ' + esc(x.objetivo.slice(0, 40)) : ''}</option>`).join('')}</select>` : ''}
+    </header>
+    <div class="semana">
+      <section class="sem-info">
+        <label class="campo"><span>Objetivo</span><input data-s="objetivo" value="${esc(s.objetivo)}" maxlength="160"></label>
+        <div class="campo"><span>Carga</span><div class="seg">${['Baja', 'Media', 'Alta'].map((c) => `<button type="button" class="${s.carga === c ? 'on' : ''}" data-carga="${c}">${c}</button>`).join('')}</div></div>
+        <label class="campo"><span>Contenidos tácticos</span><textarea data-s="tactico" rows="4">${esc(s.tactico)}</textarea></label>
+        <label class="campo"><span>Contenidos físicos</span><textarea data-s="fisico" rows="3">${esc(s.fisico)}</textarea></label>
+        <label class="campo"><span>Observaciones</span><textarea data-s="notas" rows="3">${esc(s.notas)}</textarea></label>
+      </section>
+      <section class="sem-dias">
+        ${[0, 1, 2, 3, 4, 5, 6].map((i) => {
+          const f = sumarDias(l, i);
+          const evs = eventosDe(f);
+          return `<div class="sem-dia${f === h ? ' hoy' : ''}">
+            <h4><span>${DIAS[i]}</span> <em>${deIso(f).getDate()}</em></h4>
+            <div class="sem-evs">${evs.map((ev) => `<button type="button" class="sem-ev" data-ev="${ev.id}" style="--c:${TIPOS_EV[ev.tipo].color}">
+              <span class="se-cab">${ev.hora ? `<b>${esc(ev.hora)}</b>` : ''}<span>${esc(tituloEv(ev))}</span>${ev.tipo === 'partido' && resultado(ev) ? `<em>${resultado(ev)}</em>` : ''}${ev.tipo === 'entrenamiento' && ev.ejercicios?.length ? `<em>${minutosSesion(ev)}′</em>` : ''}</span>
+              ${ev.tipo === 'entrenamiento' && ev.ejercicios?.length ? `<ol class="se-ejs">${ev.ejercicios.map((it) => { const ej = ejercicio(it.ejercicioId); return `<li style="--t:${colorTipo(ej.tipo)}"><span>${esc(ej.nombre)}</span><small>${+it.duracion || 0}′</small></li>`; }).join('')}</ol>` : ''}
+            </button>`).join('')}</div>
+            <button type="button" class="btn icono peq" data-nuevo-ev="${f}" title="Añadir evento">＋</button>
+          </div>`;
+        }).join('')}
+      </section>
+    </div>`;
+}
+
+let tSemana;
+function guardarSemana(s) {
+  semanas.set(s.lunes, s);
+  clearTimeout(tSemana);
+  tSemana = setTimeout(() => almacen.poner('semanas', s).catch((e) => aviso('No se pudo guardar: ' + e.message, '#ef4444')), 300);
+}
+
+// ---------------------------------------------------------------------------
+// Ejercicios
+// ---------------------------------------------------------------------------
+function tiposEjUsados() {
+  const s = new Set(ejercicios.map((x) => x.tipo || ''));
+  return [...Object.keys(TIPOS_EJ).filter((t) => s.has(t)), ...[...s].filter((t) => !TIPOS_EJ[t]).sort()];
+}
+
+function ejFiltrados({ texto = '', tipo = '' } = {}) {
+  const t = texto.trim().toLowerCase();
+  return ejercicios.filter((x) => (!tipo || (x.tipo || '') === tipo) && (!t || x.nombre.toLowerCase().includes(t)))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+const miniEj = (ej) => `<span class="ej-img" style="--t:${colorTipo(ej.tipo)}${ej.imagen ? `;background-image:url(${ej.imagen})` : ''}">${ej.imagen ? '' : '<svg viewBox="0 0 40 26"><rect x="1" y="1" width="38" height="24" rx="1"/><path d="M20 1v24"/><circle cx="20" cy="13" r="4"/></svg>'}</span>`;
+
+function htmlListaEj() {
+  const l = ejFiltrados(filtroEj);
+  if (!ejercicios.length) return '<div class="vacio">Sin ejercicios</div>';
+  if (!l.length) return '<div class="vacio">Sin resultados</div>';
+  const tipos = tiposEjUsados().filter((t) => l.some((x) => (x.tipo || '') === t));
+  return tipos.map((t) => {
+    const del = l.filter((x) => (x.tipo || '') === t);
+    return `<section class="ej-grupo" style="--t:${colorTipo(t)}">
+      <h2 class="sec-t tipo-t">${esc(t || 'Sin tipo')} <span class="cuenta">${del.length}</span></h2>
+      <div class="ej-rejilla">${del.map((ej) => {
+        const n = usosEjercicio(ej.id).length;
+        return `<button type="button" class="ej-card" data-ej="${ej.id}" style="--t:${colorTipo(ej.tipo)}">
+          ${miniEj(ej)}<b>${esc(ej.nombre)}</b>
+          <span class="ej-meta">${ej.duracion ? `<span>${ej.duracion}′</span>` : ''}${n ? `<span>${n} ${n === 1 ? 'sesión' : 'sesiones'}</span>` : ''}</span>
+        </button>`;
+      }).join('')}</div>
+    </section>`;
+  }).join('');
+}
+
+function htmlEjercicios() {
+  const tipos = tiposEjUsados();
+  return `
+    <header class="vista-cab">
+      <h1>Ejercicios</h1><span class="cuenta">${ejercicios.length || ''}</span>
+      <span class="espacio"></span>
+      <input type="search" data-fej="texto" value="${esc(filtroEj.texto)}" placeholder="Buscar…" aria-label="Buscar ejercicio" class="buscar">
+      <button type="button" class="btn prim" data-acc="nuevo-ej">＋ Nuevo ejercicio</button>
+    </header>
+    ${tipos.length > 1 ? `<div class="chips-tipo">${['', ...tipos].map((t) => `<button type="button" class="chip-tipo${filtroEj.tipo === t ? ' on' : ''}" data-fej-tipo="${esc(t)}" style="--t:${t ? colorTipo(t) : 'var(--pintura)'}">${esc(t || 'Todos')}</button>`).join('')}</div>` : ''}
+    <div id="ej-res">${htmlListaEj()}</div>`;
+}
+
+const opcionesTipoEj = (sel) => [...new Set([...Object.keys(TIPOS_EJ), ...ejercicios.map((x) => x.tipo).filter(Boolean)])]
+  .map((t) => `<option value="${esc(t)}" ${t === sel ? 'selected' : ''}>${esc(t)}</option>`).join('');
+
+// Ficha de un ejercicio. `alGuardar` recibe el ejercicio guardado.
+function abrirEjercicio(ej, alGuardar) {
+  const nuevo = !ej;
+  const w = ej ? { ...ej } : { id: uid(), equipoId: E.id, nombre: '', tipo: filtroEj.tipo || 'Táctica', duracion: 15, jugadores: '', espacio: '', material: '', descripcion: '', variantes: '', imagen: '', creado: Date.now() };
+  const usos = nuevo ? [] : usosEjercicio(w.id).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const caja = abrirModal('<form class="form-modal" id="f-ej"></form>');
+  caja.classList.add('ancha');
+  const f = caja.querySelector('form');
+  const pintar = () => {
+    f.innerHTML = `
+      <input name="nombre" value="${esc(w.nombre)}" placeholder="Nombre del ejercicio" class="ej-nombre-in" required maxlength="100" ${nuevo ? 'autofocus' : ''} aria-label="Nombre">
+      <div class="rejilla-3">
+        <label class="campo"><span>Tipo</span><select name="tipo">${opcionesTipoEj(w.tipo)}<option value="__otro">Otro…</option></select></label>
+        <label class="campo"><span>Duración (min)</span><input type="number" name="duracion" value="${esc(w.duracion ?? '')}" min="0" max="240"></label>
+        <label class="campo"><span>Jugadores</span><input name="jugadores" value="${esc(w.jugadores)}" placeholder="4x4 + porteros"></label>
+        <label class="campo"><span>Espacio</span><input name="espacio" value="${esc(w.espacio)}" placeholder="Media pista"></label>
+        <label class="campo span-2"><span>Material</span><input name="material" value="${esc(w.material)}"></label>
+      </div>
+      <div class="ej-cuerpo">
+        <div class="ej-textos">
+          <label class="campo"><span>Descripción</span><textarea name="descripcion" rows="6">${esc(w.descripcion)}</textarea></label>
+          <label class="campo"><span>Variantes y consignas</span><textarea name="variantes" rows="3">${esc(w.variantes)}</textarea></label>
+        </div>
+        <div class="campo ej-imagen-campo"><span>Imagen</span>
+          <label class="ej-imagen${w.imagen ? ' con' : ''}" ${w.imagen ? `style="background-image:url(${w.imagen})"` : ''}>${w.imagen ? '' : '＋ Añadir imagen'}<input type="file" accept="image/*" data-img hidden></label>
+          ${w.imagen ? '<button type="button" class="btn peq" data-quitar-img>Quitar imagen</button>' : ''}
+        </div>
+      </div>
+      ${usos.length ? `<h4 class="sec-t">Sesiones <span class="cuenta">${usos.length}</span></h4><ul class="usos">${usos.map((ev) => `<li>${fechaCorta(ev.fecha)} · ${esc(tituloEv(ev))}</li>`).join('')}</ul>` : ''}
+      <div class="fila sep">
+        ${nuevo ? '' : '<button type="button" class="btn peligro" data-borrar>Borrar</button>'}
+        <span class="espacio"></span>
+        <button type="button" class="btn" data-x>Cancelar</button>
+        <button class="btn prim">${nuevo ? 'Crear' : 'Guardar'}</button>
+      </div>`;
+  };
+  const leer = () => {
+    const d = new FormData(f);
+    for (const k of ['nombre', 'jugadores', 'espacio', 'material', 'descripcion', 'variantes']) w[k] = (d.get(k) || '').trim();
+    const t = d.get('tipo');
+    if (t && t !== '__otro') w.tipo = t;
+    w.duracion = num(d.get('duracion'));
+  };
+  pintar();
+  f.addEventListener('change', async (e) => {
+    if (e.target.name === 'tipo' && e.target.value === '__otro') {
+      const t = prompt('Nuevo tipo de ejercicio');
+      leer();
+      if (t?.trim()) w.tipo = t.trim();
+      return pintar();
+    }
+    if (!e.target.matches('[data-img]') || !e.target.files[0]) return;
+    leer();
+    try { w.imagen = await reducirImagen(e.target.files[0], { lado: 1200, cuadrado: false, calidad: 0.82 }); } catch { aviso('No se pudo leer la imagen', '#ef4444'); }
+    pintar();
+  });
+  f.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-x]')) return cerrarModal();
+    if (e.target.closest('[data-quitar-img]')) { leer(); w.imagen = ''; return pintar(); }
+    if (e.target.closest('[data-borrar]')) {
+      if (!confirm(usos.length ? `«${w.nombre}» está en ${usos.length} sesiones. Si lo borras, se quita de ellas. ¿Borrar?` : `¿Borrar «${w.nombre}»?`)) return;
+      for (const ev of usos) { ev.ejercicios = ev.ejercicios.filter((it) => it.ejercicioId !== w.id); await almacen.poner('eventos', ev); }
+      ejercicios = ejercicios.filter((x) => x.id !== w.id);
+      await almacen.quitar('ejercicios', w.id);
+      cerrarModal();
+      pintarVista();
+    }
+  });
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    leer();
+    if (nuevo) ejercicios.push(w); else Object.assign(ej, w);
+    await almacen.poner('ejercicios', nuevo ? w : ej);
+    cerrarModal();
+    if (alGuardar) alGuardar(nuevo ? w : ej); else pintarVista();
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Eventos: elegir tipo y ficha del evento
+// ---------------------------------------------------------------------------
+function elegirTipo(fecha) {
+  const caja = abrirModal(`
+    <h3>Nuevo evento <span class="muted fecha-t">${fechaLarga(fecha)}</span></h3>
+    <div class="tipos-ev">${Object.entries(TIPOS_EV).map(([k, t]) => `
+      <button type="button" class="tipo-ev" data-tipo="${k}" style="--c:${t.color}">${ICONO_EV[k]}<b>${t.nombre}</b></button>`).join('')}</div>`);
+  caja.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tipo]');
+    if (b) abrirEvento(nuevoEvento(b.dataset.tipo, fecha));
+  });
+}
+
+function completarEvento(ev) {
+  if (ev.tipo === 'partido') { ev.rival ??= ''; ev.condicion ??= 'local'; ev.competicion ??= ''; ev.golesFavor ??= ''; ev.golesContra ??= ''; }
+  if (ev.tipo === 'entrenamiento') { ev.titulo ??= ''; ev.ejercicios ??= []; }
+  if (ev.tipo === 'pliegues') { ev.titulo ??= ''; ev.medidas ??= {}; }
+  return ev;
+}
+
+function nuevoEvento(tipo, fecha) {
+  const t = TIPOS_EV[tipo];
+  return completarEvento({ id: uid(), equipoId: E.id, tipo, fecha, hora: t.hora, duracion: t.duracion, lugar: '', notas: '' });
+}
+
+function abrirEvento(ev) {
+  const original = eventos.find((x) => x.id === ev.id);
+  const w = completarEvento(structuredClone(ev));
+  const sel = { abierto: false, texto: '', tipo: '', nuevo: false };
+  const caja = abrirModal('<div id="ed-evento" class="ed-evento"></div>');
+  caja.classList.add('ancha');
+  const box = caja.querySelector('#ed-evento');
+  const pintar = () => { const sc = caja.scrollTop; box.innerHTML = htmlEvento(w, !original, sel); caja.scrollTop = sc; };
+  pintar();
+
+  const guardarEv = async () => {
+    if (!w.fecha) { aviso('Falta la fecha', '#ef4444'); return false; }
+    if (w.tipo === 'pliegues') for (const [k, m] of Object.entries(w.medidas)) if (num(m.peso) === '' && num(m.pliegues) === '') delete w.medidas[k];
+    if (original) Object.assign(original, w); else eventos.push(w);
+    await almacen.poner('eventos', original || w);
+    return true;
+  };
+
+  box.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.e) {
+      const k = t.dataset.e;
+      w[k] = ['duracion', 'golesFavor', 'golesContra'].includes(k) ? num(t.value) : t.value;
+      if (k === 'duracion' && $('#ses-total')) $('#ses-total').innerHTML = totalSesion(w);
+    } else if (t.dataset.si) {
+      w.ejercicios[+t.closest('[data-i]').dataset.i].duracion = num(t.value);
+      $('#ses-total').innerHTML = totalSesion(w);
+    } else if (t.dataset.med) {
+      const m = (w.medidas[t.dataset.jug] ||= { peso: '', pliegues: '' });
+      m[t.dataset.med] = num(t.value);
+    } else if (t.dataset.selt != null) {
+      sel.texto = t.value;
+      $('#sel-res').innerHTML = htmlResultadosSel(sel);
+    }
+  });
+  box.addEventListener('change', (e) => {
+    if (e.target.dataset.selk != null) { sel.tipo = e.target.value; $('#sel-res').innerHTML = htmlResultadosSel(sel); }
+  });
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.cond) {
+      w.condicion = b.dataset.cond;
+      b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      return;
+    }
+    if (b.dataset.cambiarTipo) {
+      w.tipo = b.dataset.cambiarTipo;
+      completarEvento(w);
+      return pintar();
+    }
+    if (b.dataset.anadirEj) {
+      const ej = ejercicio(b.dataset.anadirEj);
+      w.ejercicios.push({ ejercicioId: ej.id, duracion: ej.duracion || 10 });
+      b.classList.add('anadido');
+      setTimeout(pintar, 120);
+      return;
+    }
+    const acc = b.dataset.acc;
+    const i = +b.closest('[data-i]')?.dataset.i;
+    if (acc === 'x') return cerrarModal();
+    if (acc === 'sel-abrir') { sel.abierto = !sel.abierto; sel.nuevo = false; pintar(); if (sel.abierto) box.querySelector('[data-selt]')?.focus(); return; }
+    if (acc === 'nuevo-ej-in') { sel.nuevo = !sel.nuevo; sel.abierto = false; pintar(); if (sel.nuevo) box.querySelector('[data-nej=nombre]')?.focus(); return; }
+    if (acc === 'crear-ej-in') {
+      const nombre = box.querySelector('[data-nej=nombre]').value.trim();
+      if (!nombre) return box.querySelector('[data-nej=nombre]').focus();
+      const ej = { id: uid(), equipoId: E.id, nombre, tipo: box.querySelector('[data-nej=tipo]').value, duracion: num(box.querySelector('[data-nej=duracion]').value) || 10,
+        jugadores: '', espacio: '', material: '', descripcion: box.querySelector('[data-nej=descripcion]').value.trim(), variantes: '', imagen: '', creado: Date.now() };
+      ejercicios.push(ej);
+      await almacen.poner('ejercicios', ej);
+      w.ejercicios.push({ ejercicioId: ej.id, duracion: ej.duracion });
+      sel.nuevo = false;
+      aviso('Ejercicio creado y añadido');
+      return pintar();
+    }
+    if (acc === 'si-subir' || acc === 'si-bajar') {
+      const j = acc === 'si-subir' ? i - 1 : i + 1;
+      [w.ejercicios[i], w.ejercicios[j]] = [w.ejercicios[j], w.ejercicios[i]];
+      return pintar();
+    }
+    if (acc === 'si-quitar') { w.ejercicios.splice(i, 1); return pintar(); }
+    if (acc === 'borrar') {
+      if (!confirm(`¿Borrar «${tituloEv(w)}» del ${fechaLarga(w.fecha)}?`)) return;
+      eventos = eventos.filter((x) => x.id !== w.id);
+      await almacen.quitar('eventos', w.id);
+      cerrarModal();
+      return pintarVista();
+    }
+    if (acc === 'guardar') {
+      if (!(await guardarEv())) return;
+      cerrarModal();
+      aviso('Guardado');
+      return pintarVista();
+    }
+    if (acc === 'analisis') {
+      if (!(await guardarEv())) return;
+      cerrarModal();
+      const ev2 = original || w;
+      if (ev2.analisisId && (await almacen.leer(ev2.analisisId))) return abrirProyecto(ev2.analisisId);
+      mostrarAnalisis(E, { guardarEquipo, alCerrar: () => pintarVista() });
+      ev2.analisisId = await crearAnalisis(`${tituloEv(ev2)} · ${fechaCorta(ev2.fecha)}`, { eventoId: ev2.id });
+      await almacen.poner('eventos', ev2);
+    }
+  });
+}
+
+const totalSesion = (w) => {
+  const t = minutosSesion(w);
+  return `<b class="${w.duracion && t > w.duracion ? 'pasa' : ''}">${t}</b> / ${w.duracion || 0} min`;
+};
+
+function htmlResultadosSel(sel) {
+  const l = ejFiltrados(sel);
+  if (!ejercicios.length) return '<div class="vacio peq">Sin ejercicios en el catálogo</div>';
+  if (!l.length) return '<div class="vacio peq">Sin resultados</div>';
+  return l.map((ej) => `<button type="button" class="sel-ej" data-anadir-ej="${ej.id}" style="--t:${colorTipo(ej.tipo)}">
+    ${miniEj(ej)}<span class="sel-nombre">${esc(ej.nombre)}</span><span class="tipo-chip">${esc(ej.tipo || '')}</span>${ej.duracion ? `<span class="sel-min">${ej.duracion}′</span>` : ''}<span class="sel-mas">＋</span></button>`).join('');
+}
+
+function htmlEvento(w, esNuevo, sel) {
+  const t = TIPOS_EV[w.tipo];
+  const c = (k, label, extra = '', clase = '') => `<label class="campo ${clase}"><span>${label}</span><input data-e="${k}" value="${esc(w[k] ?? '')}" ${extra}></label>`;
+  let cuerpo = '';
+  if (w.tipo === 'partido') {
+    cuerpo = `
+      <div class="rejilla-3">
+        ${c('rival', 'Rival', 'maxlength="80" autofocus', 'span-2')}
+        <label class="campo"><span>Condición</span><div class="seg">${['local', 'visitante'].map((x) => `<button type="button" class="${w.condicion === x ? 'on' : ''}" data-cond="${x}">${x === 'local' ? 'Local' : 'Visitante'}</button>`).join('')}</div></label>
+        ${c('competicion', 'Competición')}
+        ${c('lugar', 'Lugar', '', 'span-2')}
+        <div class="campo"><span>Resultado</span><div class="marcador-in">
+          <input data-e="golesFavor" type="number" min="0" max="99" value="${esc(w.golesFavor)}" aria-label="Goles a favor"><b>–</b>
+          <input data-e="golesContra" type="number" min="0" max="99" value="${esc(w.golesContra)}" aria-label="Goles en contra"></div></div>
+      </div>
+      <label class="campo"><span>Notas</span><textarea data-e="notas" rows="3">${esc(w.notas)}</textarea></label>
+      <div class="fila"><button type="button" class="btn" data-acc="analisis">▶ ${w.analisisId ? 'Abrir análisis de vídeo' : 'Crear análisis de vídeo'}</button></div>`;
+  } else if (w.tipo === 'entrenamiento') {
+    cuerpo = `
+      <div class="rejilla-3">
+        ${c('titulo', 'Título', 'maxlength="100" placeholder="Entrenamiento" autofocus', 'span-2')}
+        ${c('lugar', 'Lugar')}
+      </div>
+      <div class="sesion-cab">
+        <h4>Sesión</h4><span class="ses-total" id="ses-total">${totalSesion(w)}</span>
+        <span class="espacio"></span>
+        <button type="button" class="btn peq${sel.abierto ? ' activo' : ''}" data-acc="sel-abrir">＋ Del catálogo</button>
+        <button type="button" class="btn peq${sel.nuevo ? ' activo' : ''}" data-acc="nuevo-ej-in">＋ Nuevo ejercicio</button>
+      </div>
+      ${sel.abierto ? `<div class="selector">
+        <div class="fila"><input type="search" data-selt value="${esc(sel.texto)}" placeholder="Buscar…" aria-label="Buscar ejercicio">
+          <select data-selk aria-label="Tipo"><option value="">Todos los tipos</option>${tiposEjUsados().map((x) => `<option value="${esc(x)}" ${sel.tipo === x ? 'selected' : ''}>${esc(x || 'Sin tipo')}</option>`).join('')}</select></div>
+        <div class="sel-res" id="sel-res">${htmlResultadosSel(sel)}</div></div>` : ''}
+      ${sel.nuevo ? `<div class="selector nuevo-ej">
+        <div class="rejilla-3">
+          <label class="campo span-2"><span>Nombre</span><input data-nej="nombre" maxlength="100"></label>
+          <label class="campo"><span>Duración (min)</span><input data-nej="duracion" type="number" value="15" min="0"></label>
+          <label class="campo span-3"><span>Tipo</span><select data-nej="tipo">${opcionesTipoEj('Táctica')}</select></label>
+        </div>
+        <label class="campo"><span>Descripción</span><textarea data-nej="descripcion" rows="3"></textarea></label>
+        <div class="fila der"><button type="button" class="btn prim peq" data-acc="crear-ej-in">Crear y añadir</button></div></div>` : ''}
+      ${w.ejercicios.length ? `<ol class="sesion">${w.ejercicios.map((it, i) => {
+        const ej = ejercicio(it.ejercicioId);
+        return `<li class="sesion-item" data-i="${i}" style="--t:${colorTipo(ej.tipo)}">
+          <span class="si-num">${i + 1}</span>${miniEj(ej)}
+          <span class="si-info"><b>${esc(ej.nombre)}</b><span class="tipo-chip">${esc(ej.tipo || '')}</span></span>
+          <label class="si-min"><input type="number" data-si="duracion" value="${esc(it.duracion)}" min="0" max="240" aria-label="Minutos">′</label>
+          <span class="si-acc">
+            <button type="button" class="btn icono peq" data-acc="si-subir" title="Subir" ${i ? '' : 'disabled'}>↑</button>
+            <button type="button" class="btn icono peq" data-acc="si-bajar" title="Bajar" ${i < w.ejercicios.length - 1 ? '' : 'disabled'}>↓</button>
+            <button type="button" class="btn icono peq peligro" data-acc="si-quitar" title="Quitar de la sesión">✕</button>
+          </span>
+        </li>`;
+      }).join('')}</ol>` : '<div class="vacio peq">Sin ejercicios</div>'}
+      <label class="campo"><span>Notas</span><textarea data-e="notas" rows="2">${esc(w.notas)}</textarea></label>`;
+  } else {
+    const js = activos();
+    cuerpo = `
+      <div class="rejilla-3">${c('titulo', 'Título', 'maxlength="100" placeholder="Pliegues"', 'span-2')}${c('lugar', 'Lugar')}</div>
+      ${js.length ? `<table class="tabla medidas"><tr><th>Jugador</th><th>Peso (kg)</th><th>Σ pliegues (mm)</th></tr>
+        ${js.map((j) => `<tr><td><span class="med-jug">${avatarJug(j)}<span>${esc(j.nombre)}</span></span></td>
+          <td><input type="number" step="0.1" min="0" data-med="peso" data-jug="${j.id}" value="${esc(w.medidas[j.id]?.peso ?? '')}"></td>
+          <td><input type="number" step="0.1" min="0" data-med="pliegues" data-jug="${j.id}" value="${esc(w.medidas[j.id]?.pliegues ?? '')}"></td></tr>`).join('')}</table>`
+        : '<div class="vacio peq">Sin jugadores en la plantilla</div>'}
+      <label class="campo"><span>Notas</span><textarea data-e="notas" rows="2">${esc(w.notas)}</textarea></label>`;
+  }
+  return `
+    <div class="ev-cab" style="--c:${t.color}">
+      <div class="seg seg-tipo">${Object.entries(TIPOS_EV).map(([k, x]) => `<button type="button" class="${k === w.tipo ? 'on' : ''}" data-cambiar-tipo="${k}" style="--c:${x.color}">${ICONO_EV[k]}${x.nombre}</button>`).join('')}</div>
+    </div>
+    <div class="rejilla-3 ev-cuando">
+      ${c('fecha', 'Fecha', 'type="date" required')}
+      ${c('hora', 'Hora', 'type="time"')}
+      ${c('duracion', 'Duración (min)', 'type="number" min="0" max="600"')}
+    </div>
+    ${cuerpo}
+    <div class="fila sep">
+      ${esNuevo ? '' : '<button type="button" class="btn peligro" data-acc="borrar">Borrar</button>'}
+      <span class="espacio"></span>
+      <button type="button" class="btn" data-acc="x">Cancelar</button>
+      <button type="button" class="btn prim" data-acc="guardar">${esNuevo ? 'Añadir al calendario' : 'Guardar'}</button>
+    </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Interacción en las vistas
+// ---------------------------------------------------------------------------
+vistaEl.addEventListener('click', (e) => {
+  const t = e.target;
+  const b = t.closest('button, [data-fecha]');
+  if (!b) return;
+  if (b.dataset.cal) {
+    if (b.dataset.cal === 'hoy') mes = { y: new Date().getFullYear(), m: new Date().getMonth() };
+    else { const d = new Date(mes.y, mes.m + +b.dataset.cal, 1); mes = { y: d.getFullYear(), m: d.getMonth() }; }
+    return pintarVista();
+  }
+  if (b.dataset.semana) { semanaVista = b.dataset.semana; return ir(E.id, 'semanas'); }
+  if (b.dataset.semnav) {
+    semanaVista = b.dataset.semnav === 'hoy' ? lunesDe(hoy()) : sumarDias(semanaVista, 7 * +b.dataset.semnav);
+    return pintarVista();
+  }
+  if (b.dataset.ev) return abrirEvento(eventos.find((x) => x.id === b.dataset.ev));
+  if (b.dataset.nuevoEv) return elegirTipo(b.dataset.nuevoEv);
+  if (b.dataset.carga) {
+    const s = semana(semanaVista);
+    s.carga = s.carga === b.dataset.carga ? '' : b.dataset.carga;
+    guardarSemana(s);
+    b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.carga === s.carga));
+    return;
+  }
+  if (b.dataset.jug) return abrirJugador(E.jugadores.find((j) => j.id === b.dataset.jug));
+  if (b.dataset.acc === 'nuevo-jug') return abrirJugador(null);
+  if (b.dataset.ej) return abrirEjercicio(ejercicios.find((x) => x.id === b.dataset.ej));
+  if (b.dataset.acc === 'nuevo-ej') return abrirEjercicio(null);
+  if (b.dataset.fejTipo != null) {
+    filtroEj.tipo = filtroEj.tipo === b.dataset.fejTipo ? '' : b.dataset.fejTipo;
+    return pintarVista();
+  }
+  if (b.dataset.fecha && !t.closest('.ev')) return elegirTipo(b.dataset.fecha);
+});
+
+vistaEl.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.fej === 'texto') { filtroEj.texto = t.value; $('#ej-res').innerHTML = htmlListaEj(); return; }
+  if (t.dataset.s) { const s = semana(semanaVista); s[t.dataset.s] = t.value; guardarSemana(s); }
+});
+vistaEl.addEventListener('change', (e) => {
+  if (e.target.matches('[data-sem-ir]') && e.target.value) { semanaVista = e.target.value; pintarVista(); }
+});
+
+$('#btn-mas').addEventListener('click', () => {
+  if (vista === 'semanas') return elegirTipo(semanaVista === lunesDe(hoy()) ? hoy() : semanaVista);
+  const h = hoy();
+  const enMes = deIso(h).getFullYear() === mes.y && deIso(h).getMonth() === mes.m;
+  elegirTipo(enMes ? h : iso(new Date(mes.y, mes.m, 1)));
+});
+
+// ---------------------------------------------------------------------------
+// Arranque (con paso de los datos anteriores a un primer equipo)
+// ---------------------------------------------------------------------------
+async function migrar() {
+  const [ps, pl] = await Promise.all([almacen.lista(), almacen.leerAjuste('plantilla').catch(() => null)]);
+  if (!ps.length && !(Array.isArray(pl) && pl.length)) return;
+  const eq = { id: uid(), nombre: 'Mi equipo', categoria: '', temporada: temporadaActual(), color: COLORES_EQ[0], jugadores: Array.isArray(pl) ? pl : [], creado: Date.now() };
+  await almacen.poner('equipos', eq);
+  equipos.push(eq);
+  for (const p of ps) if (!p.equipoId) { p.equipoId = eq.id; await almacen.guardar(p); }
+}
+
+(async () => {
+  try {
+    equipos = await almacen.todos('equipos');
+    if (!equipos.length) await migrar();
+  } catch (e) {
+    $('#equipos').hidden = false;
+    $('#lista-equipos').innerHTML = `<div class="vacio">No se puede guardar en este navegador (${esc(e.message)}). Prueba fuera del modo incógnito.</div>`;
+    return;
+  }
+  ruta();
+})();

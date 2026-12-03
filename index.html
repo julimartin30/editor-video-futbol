@@ -4,27 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d2236">
-  <title>Editor de vídeo · Fútbol</title>
+  <title>Gestión de equipos</title>
   <link rel="icon" href="icono.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=Big+Shoulders+Display:wght@700;800&display=swap">
   <meta http-equiv="Cache-Control" content="no-cache">
-  <link rel="stylesheet" href="css/editor.css?v=2026-12-03.1">
+  <link rel="stylesheet" href="css/editor.css?v=2026-12-03.2">
+  <link rel="stylesheet" href="css/club.css?v=2026-12-03.2">
 </head>
 <body>
 
-<!-- ============ Pantalla de inicio: lista de análisis ============ -->
-<section id="inicio" class="inicio">
-  <header class="inicio-cab">
-    <div class="inicio-titulo">
-      <h1>Editor de vídeo</h1>
-      <div class="fila">
-        <button class="btn prim" id="btn-nuevo" type="button">Nuevo análisis</button>
-        <label class="btn">Importar análisis<input type="file" id="in-importar" accept=".json,application/json" hidden></label>
-      </div>
-    </div>
+<!-- ============ Selección de equipo ============ -->
+<section id="equipos" class="equipos" hidden>
+  <header class="equipos-cab">
+    <h1>Gestión de equipos</h1>
     <svg class="pista-dibujo" viewBox="-14 -6 428 212" role="img" aria-label="Pizarra con una jugada de ataque 3-1 dibujada sobre la pista">
       <defs>
         <marker id="punta" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#38c6e8"/></marker>
@@ -51,16 +46,44 @@
       </g>
     </svg>
   </header>
-  <div class="inicio-cuerpo">
-    <h2>Tus análisis</h2>
-    <div id="lista-proyectos" class="proyectos"></div>
+  <div class="equipos-cuerpo">
+    <h2>Elige equipo</h2>
+    <div id="lista-equipos" class="lista-equipos"></div>
   </div>
+</section>
+
+<!-- ============ Equipo: calendario, análisis, plantilla, semanas, ejercicios ============ -->
+<section id="club" class="club" hidden>
+  <aside class="club-lateral">
+    <button type="button" class="club-equipo" id="club-equipo" title="Cambiar de equipo"></button>
+    <nav class="club-nav" id="club-nav">
+      <a href="#" data-vista="calendario"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendario</span></a>
+      <a href="#" data-vista="analisis"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="1.5"/><path d="M10 9l5 2.5-5 2.5z" class="lleno"/><path d="M3 21h18"/></svg><span>Análisis de vídeo</span></a>
+      <a href="#" data-vista="plantilla"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.6c2.6.1 4.4 1.8 5 5"/></svg><span>Plantilla</span></a>
+      <a href="#" data-vista="semanas"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="1.2" class="lleno"/></svg><span>Semanas</span></a>
+      <a href="#" data-vista="ejercicios"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M12 4v16"/><circle cx="12" cy="12" r="2.6"/><path d="M7 9l2 2-2 2M17 15l-3-3"/></svg><span>Ejercicios</span></a>
+    </nav>
+  </aside>
+  <main class="club-main">
+    <div id="vista" class="vista"></div>
+    <!-- Análisis de vídeo: lista de análisis del equipo -->
+    <section id="inicio" class="vista" hidden>
+      <header class="vista-cab">
+        <h1>Análisis de vídeo</h1>
+        <span class="espacio"></span>
+        <label class="btn">Importar<input type="file" id="in-importar" accept=".json,application/json" hidden></label>
+        <button class="btn prim" id="btn-nuevo" type="button">＋ Nuevo análisis</button>
+      </header>
+      <div id="lista-proyectos" class="proyectos"></div>
+    </section>
+  </main>
+  <button type="button" class="fab" id="btn-mas" title="Añadir evento al calendario" aria-label="Añadir evento">＋</button>
 </section>
 
 <!-- ============ Estudio ============ -->
 <section id="estudio" class="estudio" hidden>
   <header class="cab">
-    <button class="btn icono" id="btn-volver" type="button" title="Volver a la lista de análisis" aria-label="Volver">←</button>
+    <button class="btn icono" id="btn-volver" type="button" title="Volver al equipo" aria-label="Volver">←</button>
     <input id="nombre-proyecto" class="nombre-proyecto" aria-label="Nombre del análisis" maxlength="120">
     <div class="espacio"></div>
     <button class="btn" id="btn-plantilla" type="button">Plantilla</button>
@@ -153,8 +176,9 @@
   </div>
 </section>
 
+<div id="toast-global" class="toast toast-global" hidden></div>
 <div id="modal" class="modal" hidden><div class="modal-caja" id="modal-caja" role="dialog" aria-modal="true"></div></div>
 
-<script type="module" src="js/app.js?v=2026-12-03.1"></script>
+<script type="module" src="js/club.js?v=2026-12-03.2"></script>
 </body>
 </html>

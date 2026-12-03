@@ -1,10 +1,28 @@
-# Editor de vídeo · Fútbol
+# Gestión de equipos
 
-Aplicación web para analizar partidos: mientras ves el vídeo pulsas botones para guardar cortes de cada acción. Después los revisas ordenados por categoría, ajustas su duración, dibujas encima (flechas, círculos, sombras, zonas, texto) y montas listas de reproducción que puedes ver seguidas o exportar como un vídeo.
+Aplicación web para el cuerpo técnico: calendario del equipo, sesiones de entrenamiento, plantilla, planificación semanal, catálogo de ejercicios y análisis de vídeo de los partidos.
 
 **Abrir la aplicación: https://julimartin30.github.io/editor-video-futbol/**
 
-Funciona entera en el navegador. No hay servidor ni cuentas, y **el vídeo no se sube a ningún sitio**.
+Funciona entera en el navegador. No hay servidor ni cuentas, y **los vídeos no se suben a ningún sitio**.
+
+## Cómo se organiza
+
+1. **Elige equipo.** La primera pantalla muestra tus equipos (escudo, nombre y categoría). Con «Nuevo equipo» das de alta otro; con ✎ cambias su nombre, categoría, temporada o color.
+2. **Calendario.** Al entrar en un equipo se abre su calendario mensual. A la izquierda de cada semana está su número: púlsalo para ir a esa semana.
+3. **Botón ＋** (abajo a la derecha, también al pulsar un día): añade un evento.
+   - **Partido**: rival, local o visitante, competición, lugar, resultado y notas. Desde el partido puedes crear o abrir su **análisis de vídeo**.
+   - **Entrenamiento**: título, lugar y la **sesión**: ejercicios del catálogo («＋ Del catálogo», con búsqueda y filtro por tipo) o nuevos («＋ Nuevo ejercicio», que también se guardan en el catálogo). Se ordenan con ↑ ↓, cada uno con sus minutos, y se ve el total frente a la duración del entrenamiento.
+   - **Pliegues**: peso y suma de pliegues de cada jugador.
+4. **Menú lateral**:
+   - **Análisis de vídeo**: el editor de cortes (ver abajo), con los análisis del equipo.
+   - **Plantilla**: fichas de los jugadores por posición, con foto, dorsal, edad, altura, peso y último Σ de pliegues. Cada ficha guarda también lateralidad, teléfono, notas y el historial de pliegues.
+   - **Semanas**: objetivo, carga (baja, media o alta), contenidos tácticos y físicos y observaciones de cada semana, junto a sus días con los partidos y entrenamientos (y los ejercicios de cada sesión).
+   - **Ejercicios**: catálogo de la temporada agrupado por tipo (calentamiento, técnica, táctica, ABP, juego reducido, situación de partido, físico, vuelta a la calma u otros propios), con búsqueda por nombre. Cada ejercicio tiene duración, jugadores, espacio, material, descripción, variantes, una imagen y la lista de sesiones donde se ha usado.
+
+Si ya usabas el editor de vídeo, al abrir esta versión tus análisis y tu plantilla pasan a un equipo llamado «Mi equipo», que puedes renombrar.
+
+# Análisis de vídeo
 
 ## Qué hace
 
@@ -13,7 +31,7 @@ Funciona entera en el navegador. No hay servidor ni cuentas, y **el vídeo no se
 | **Panel de análisis** (debajo del vídeo) | Botones de etiquetado en tres grupos: **Ataque** (Ataque 3-1, Ataque 4-0, ABP), **Defensa** (Defensa Posicional, Defensa de ABP) y **Situaciones especiales** (5x4, 4x5, Incorporaciones de portero), con las teclas 1 a 8 (cada botón muestra la suya debajo del nombre). Todos los botones de un grupo comparten color: azul ataque, rojo defensa y ámbar situaciones especiales. Cada botón guarda un corte con *X* segundos antes y *Y* después del momento en que lo pulsas. Con «Editar panel» cambias nombres, teclas, grupos, segundos y el color de cada grupo, o pones un botón en modo «inicio y fin» (se pulsa al empezar y al acabar la jugada). |
 | **Cortes** (lateral) | Todos los cortes con miniatura, agrupados por categoría o en orden cronológico, con filtro por categoría y por jugador y búsqueda por nombre o notas. Al abrir uno puedes ponerle **nombre** y, en secciones desplegables (Duración, Jugadores, Notas, Dibujos y Listas),, cambiarle la categoría, marcar los **jugadores implicados** en una tira de fichas redondas con su foto y dorsal (puedes marcar varios), escribir notas, dibujar y **recortarlo o alargarlo** sin límite: arrastrando los extremos (también más allá de la barra), con − / + (medio segundo), o reproduciendo lo anterior (⏮) o lo siguiente (⏭) y pulsando «Aquí». |
 | **Listas** (lateral) | Listas de reproducción con los cortes que elijas, en el orden que quieras (arrastrar o ↑ ↓). Se reproducen seguidas o se exportan como un único vídeo. |
-| **Plantilla** (botón de arriba) | Jugadores del equipo con foto, dorsal, nombre y posición (pulsa el círculo de la izquierda para elegir la foto). Se da de alta una vez y sirve para todos los análisis. Se puede pegar una lista desde Excel. |
+| **Plantilla** (botón de arriba) | La plantilla del equipo (la misma que en la sección «Plantilla»). Se puede pegar una lista desde Excel. |
 
 ### Tamaño de las zonas
 
@@ -75,7 +93,7 @@ GitHub Pages solo está disponible en repositorios privados con un plan de pago 
 
 ## Dónde se guarda todo
 
-- Los análisis se guardan en el almacenamiento del navegador (IndexedDB) del equipo donde trabajas. Si borras los datos del navegador o usas el modo incógnito, se pierden. Haz copias con «Exportar análisis».
+- Todo (equipos, calendario, semanas, ejercicios, plantilla y análisis) se guarda en el almacenamiento del navegador (IndexedDB) del ordenador donde trabajas. Si borras los datos del navegador o usas el modo incógnito, se pierde. Por ahora solo los análisis de vídeo tienen copia de seguridad («Exportar análisis»).
 - Las tipografías (Barlow y Big Shoulders) se cargan de Google Fonts. Sin conexión, la aplicación funciona igual con las del sistema.
 - Los vídeos nunca se copian ni se suben. La aplicación solo guarda su nombre y tamaño para comprobar que abres el archivo correcto.
 
@@ -83,8 +101,11 @@ GitHub Pages solo está disponible en repositorios privados con un plan de pago 
 
 ```
 index.html            Página de la aplicación
-css/editor.css        Estilos
-js/app.js             Interfaz: análisis, panel, cortes, listas, reproducción
+css/editor.css        Estilos generales y del editor de vídeo
+css/club.css          Estilos de la gestión del equipo
+js/club.js            Equipos, calendario, eventos, plantilla, semanas y ejercicios
+js/ui.js              Ventanas, fotos de jugadores y fechas
+js/app.js             Análisis de vídeo: panel, cortes, listas, reproducción
 js/dibujo.js          Dibujos: pintado y editor
 js/exportar.js        Exportación a vídeo (canvas + MediaRecorder)
 js/almacen.js         Guardado local (IndexedDB)
