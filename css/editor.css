@@ -385,17 +385,40 @@ details.sec[open] summary::before { transform: rotate(90deg); }
 details.sec summary:hover { color: var(--pintura); }
 details.sec > textarea, details.sec > select { width: 100%; }
 details.sec .anotaciones { margin-bottom: 8px; }
-.rejilla-jug { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; margin-top: 10px; }
-/* Jugador = camiseta con dorsal */
-.jug {
-  display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 4px 8px 4px 4px; text-align: left;
-  border-radius: 6px; border: 1.5px solid var(--raya); background: var(--pista-media); color: var(--pintura); font: inherit; cursor: pointer;
+/* Jugadores del corte: tira horizontal de fichas redondas */
+.ed-jug { margin: 6px 0; padding: 8px 10px 4px; border-radius: var(--radio); background: var(--pista); border: 1.5px solid var(--raya); }
+.ed-jug-cab { display: flex; align-items: center; gap: 8px; font: 700 17px var(--estrecha); }
+.tira-jug {
+  display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 8px; margin: 0 -4px;
+  scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--raya-viva) transparent;
 }
-.jug b { flex: none; min-width: 30px; height: 30px; display: grid; place-items: center; border-radius: 4px; background: var(--pista-alta); font: 800 18px var(--marcador-letra); }
-.jug span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 15px var(--estrecha); }
-.jug:hover { border-color: var(--raya-viva); }
-.jug.on { border-color: var(--pintura); background: var(--pista-alta); }
-.jug.on b { background: var(--pintura); color: var(--pista); }
+.jug-card {
+  flex: none; width: 76px; display: grid; justify-items: center; gap: 5px; padding: 4px 2px; scroll-snap-align: start;
+  background: none; border: 0; color: var(--pintura-2); font: inherit; cursor: pointer; border-radius: 8px;
+}
+.jug-card:hover { background: var(--pista-media); }
+.avatar {
+  position: relative; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--pista-alta) center/cover no-repeat; box-shadow: 0 0 0 2px var(--raya);
+  transition: box-shadow .12s, filter .12s;
+}
+.avatar i { font: 700 20px var(--estrecha); font-style: normal; color: var(--pintura-2); }
+.av-dorsal {
+  position: absolute; right: -5px; bottom: -3px; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 12px;
+  display: grid; place-items: center; background: var(--pista); color: var(--pintura);
+  font: 800 14px/1 var(--marcador-letra); box-shadow: 0 0 0 2px var(--raya);
+}
+.jc-nombre { width: 100%; text-align: center; font: 600 13px/1.15 var(--estrecha); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jug-card:not(.on) .avatar { filter: saturate(.35) brightness(.8); }
+.jug-card.on { color: var(--pintura); }
+.jug-card.on .avatar { box-shadow: 0 0 0 3px var(--marcador); }
+.jug-card.on .av-dorsal { background: var(--marcador); color: var(--pista); box-shadow: 0 0 0 2px var(--pista); }
+.jug-card.nueva .avatar { filter: none; box-shadow: 0 0 0 2px var(--raya-viva); }
+.foto-jug { flex: none; cursor: pointer; padding: 3px 6px 3px 2px; }
+.foto-jug .avatar { width: 42px; height: 42px; }
+.foto-jug .avatar i { font-size: 15px; }
+.foto-jug .av-dorsal { min-width: 20px; height: 20px; font-size: 12px; }
+.foto-jug:hover .avatar { box-shadow: 0 0 0 2px var(--pintura); }
 
 /* Listas */
 .lista { margin: 12px 0; padding: 10px; border-radius: var(--radio); background: var(--pista); border: 1.5px solid var(--raya); }

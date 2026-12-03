@@ -970,6 +970,21 @@ const jugador = (id) => plantilla.find((j) => j.id === id) || { id, dorsal: '?',
 const jugadoresActivos = () => plantilla.filter((j) => !j.baja);
 const ordenDorsal = (a, b) => (parseInt(a.dorsal) || 999) - (parseInt(b.dorsal) || 999) || a.nombre.localeCompare(b.nombre);
 const etiquetaJug = (j) => `${j.dorsal ? j.dorsal + ' · ' : ''}${j.nombre}`;
+const iniciales = (j) => (j.nombre || '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+// Foto redonda con el dorsal en la esquina inferior derecha.
+const avatarJug = (j) => `<span class="avatar"${j.foto ? ` style="background-image:url(${j.foto})"` : ''}>${j.foto ? '' : `<i>${esc(iniciales(j))}</i>`}${j.dorsal ? `<b class="av-dorsal">${esc(j.dorsal)}</b>` : ''}</span>`;
+
+// Reduce la foto a un cuadrado pequeño (se guarda dentro de la plantilla).
+async function reducirFoto(file, lado = 192) {
+  const img = await createImageBitmap(file);
+  const m = Math.min(img.width, img.height);
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = lado;
+  // Recorte centrado en horizontal y algo alto en vertical, donde suele estar la cara.
+  cv.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) * 0.3, m, m, 0, 0, lado, lado);
+  img.close?.();
+  return cv.toDataURL('image/jpeg', 0.85);
+}
 
 function guardarPlantilla() {
   almacen.guardarAjuste('plantilla', plantilla).catch((e) => toast('No se pudo guardar la plantilla: ' + e.message, '#ef4444'));
@@ -981,9 +996,11 @@ function htmlPlantilla() {
     <h3>Plantilla del equipo</h3>
     ${js.length ? `<div class="filas-jug">${js.map((j) => `
       <div class="fila-jug" data-jug="${j.id}">
+        <label class="foto-jug" title="${j.foto ? 'Cambiar foto' : 'Añadir foto'}">${avatarJug(j)}<input type="file" accept="image/*" data-foto hidden></label>
         <input data-j="dorsal" value="${esc(j.dorsal)}" class="dorsal" aria-label="Dorsal" placeholder="Nº" maxlength="3">
         <input data-j="nombre" value="${esc(j.nombre)}" aria-label="Nombre" placeholder="Nombre">
         <select data-j="pos" aria-label="Posición">${POSICIONES.map((p) => `<option value="${p}" ${p === (j.pos || '') ? 'selected' : ''}>${p || 'Posición…'}</option>`).join('')}</select>
+        <button type="button" class="btn peq" data-acc="quitar-foto" title="Quitar la foto" ${j.foto ? '' : 'style="visibility:hidden" tabindex="-1"'}>Sin foto</button>
         <button type="button" class="btn icono peq peligro" data-acc="borrar-jug" title="Quitar de la plantilla">✕</button>
       </div>`).join('')}</div>` : '<div class="vacio">Sin jugadores</div>'}
     <div class="fila"><button type="button" class="btn" data-acc="nuevo-jug">＋ Añadir jugador</button></div>
@@ -1022,6 +1039,7 @@ function abrirPlantilla() {
       if (j.nombre && !confirm(`¿Quitar a ${etiquetaJug(j)} de la plantilla? En los cortes donde ya está marcado se seguirá viendo.`)) return;
       j.baja = true;
     }
+    if (acc === 'quitar-foto') delete jugador(b.closest('[data-jug]').dataset.jug).foto;
     if (acc === 'pegar-jug') {
       const lineas = w.querySelector('#pegar-jug').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       for (const l of lineas) {
@@ -1044,6 +1062,19 @@ function abrirPlantilla() {
     if (!t.dataset.j) return;
     jugador(t.closest('[data-jug]').dataset.jug)[t.dataset.j] = t.value.trim();
     guardarPlantilla();
+    if (t.dataset.j !== 'pos') {
+      const j = jugador(t.closest('[data-jug]').dataset.jug);
+      t.closest('[data-jug]').querySelector('.avatar').outerHTML = avatarJug(j);
+    }
+  });
+  w.addEventListener('change', async (e) => {
+    const t = e.target;
+    if (!t.matches('[data-foto]') || !t.files[0]) return;
+    try {
+      jugador(t.closest('[data-jug]').dataset.jug).foto = await reducirFoto(t.files[0]);
+      guardarPlantilla();
+      pintar();
+    } catch { toast('No se pudo leer la imagen', '#ef4444'); }
   });
 }
 
@@ -1122,19 +1153,20 @@ function htmlCortes() {
 // Editor de un corte
 // ---------------------------------------------------------------------------
 function htmlJugadoresCorte(c) {
-  const sel = c.jugadores.map(jugador).sort(ordenDorsal);
+  const sel = c.jugadores.map(jugador);
   const disponibles = [...jugadoresActivos(), ...sel.filter((j) => j.baja)].sort(ordenDorsal);
   return `
-    <details class="sec jugadores" data-sec="jugadores" ${secAbiertas.has('jugadores') ? 'open' : ''}>
-      <summary><span>Jugadores</span> <span class="cuenta">${sel.length || ''}</span></summary>
-      ${disponibles.length ? `<div class="rejilla-jug">${disponibles.map((j) => `
-        <button type="button" class="jug${c.jugadores.includes(j.id) ? ' on' : ''}" data-toggle-jug="${j.id}" aria-pressed="${c.jugadores.includes(j.id)}">
-          <b>${esc(j.dorsal || '–')}</b><span>${esc(j.nombre || 'Sin nombre')}</span></button>`).join('')}</div>` : ''}
-      <div class="fila">
-        <button type="button" class="btn peq" data-acc="editar-plantilla">${disponibles.length ? 'Editar plantilla' : '＋ Crear plantilla'}</button>
-        ${sel.length ? '<button type="button" class="btn peq" data-acc="limpiar-jug">Quitar todos</button>' : ''}
+    <section class="ed-jug">
+      <div class="ed-jug-cab"><span>Jugadores</span> <span class="cuenta" id="n-jug">${sel.length || ''}</span>
+        <span class="espacio"></span>
+        <button type="button" class="btn peq" data-acc="limpiar-jug" ${sel.length ? '' : 'hidden'}>Quitar todos</button>
+        <button type="button" class="btn icono peq" data-acc="editar-plantilla" title="Editar plantilla">✎</button></div>
+      <div class="tira-jug" role="group" aria-label="Jugadores implicados">
+        ${disponibles.map((j) => `<button type="button" class="jug-card${c.jugadores.includes(j.id) ? ' on' : ''}" data-toggle-jug="${j.id}" aria-pressed="${c.jugadores.includes(j.id)}" title="${esc(etiquetaJug(j))}">
+          ${avatarJug(j)}<span class="jc-nombre">${esc(j.nombre || 'Sin nombre')}</span></button>`).join('')
+        || '<button type="button" class="jug-card nueva" data-acc="editar-plantilla"><span class="avatar"><i>＋</i></span><span class="jc-nombre">Crear plantilla</span></button>'}
       </div>
-    </details>`;
+    </section>`;
 }
 
 function htmlEditor(c) {
@@ -1352,9 +1384,11 @@ lateral.addEventListener('click', async (e) => {
     const js = clipAbierto.jugadores;
     js.includes(id) ? js.splice(js.indexOf(id), 1) : js.push(id);
     guardar();
-    const sc = lateral.scrollTop;
-    lateral.querySelector('details.jugadores').outerHTML = htmlJugadoresCorte(clipAbierto);
-    lateral.scrollTop = sc;
+    // Se actualiza en el sitio para no perder la posición de la tira.
+    tj.classList.toggle('on', js.includes(id));
+    tj.setAttribute('aria-pressed', js.includes(id));
+    $('#n-jug').textContent = js.length || '';
+    lateral.querySelector('[data-acc=limpiar-jug]').hidden = !js.length;
     return;
   }
 
@@ -1480,6 +1514,16 @@ lateral.addEventListener('click', async (e) => {
   }
   pintarLateral();
 });
+
+// La rueda del ratón desplaza en horizontal la tira de jugadores.
+lateral.addEventListener('wheel', (e) => {
+  const t = e.target.closest('.tira-jug');
+  if (!t || Math.abs(e.deltaX) > Math.abs(e.deltaY) || t.scrollWidth <= t.clientWidth) return;
+  const max = t.scrollWidth - t.clientWidth;
+  if ((e.deltaY < 0 && t.scrollLeft <= 0) || (e.deltaY > 0 && t.scrollLeft >= max)) return;
+  e.preventDefault();
+  t.scrollLeft += e.deltaY;
+}, { passive: false });
 
 // Las secciones desplegables del editor recuerdan si estaban abiertas.
 lateral.addEventListener('toggle', (e) => {
