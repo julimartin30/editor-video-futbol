@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-03.14';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-03.14';
-import { deducir as repoGitHub } from './github.js?v=2026-12-03.14';
-import { $, $$, esc, uid } from './util.js?v=2026-12-03.14';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-03.15';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-03.15';
+import { deducir as repoGitHub } from './github.js?v=2026-12-03.15';
+import { $, $$, esc, uid } from './util.js?v=2026-12-03.15';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
-  iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad,
-} from './ui.js?v=2026-12-03.14';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.14';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.14';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-03.14';
+  iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
+} from './ui.js?v=2026-12-03.15';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.15';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.15';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-03.15';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -344,12 +344,13 @@ function htmlPlantilla() {
         <h2 class="sec-t">${esc(p || 'Sin posición')} <span class="cuenta">${l.length}</span></h2>
         <div class="fichas">${l.map((j) => {
           const u = medidas(j.id)[0];
-          const peso = num(u?.peso) !== '' ? u.peso : j.peso;
-          const datos = [['Edad', edad(j.nacimiento), ''], ['Altura', j.altura, ' cm'], ['Peso', peso, ' kg'], ['Σ pliegues', u?.pliegues, ' mm']];
+          const les = lesionActual(j);
+          const datos = [['Edad', edad(anioNac(j)), ''], ['Altura', j.altura, ' cm'], ['Peso', u?.peso, ' kg'], ['Σ pliegues', u?.pliegues, ' mm']];
           return `<button type="button" class="ficha-jug" data-jug="${j.id}">
             ${avatarJug(j)}
             <b class="fj-nombre">${esc(j.nombre || 'Sin nombre')}</b>
             ${j.lateralidad ? `<span class="fj-lat">${esc(j.lateralidad)}</span>` : ''}
+            ${les ? `<span class="fj-lesion">Lesionado${les.tipo ? ' · ' + esc(les.tipo) : ''}</span>` : ''}
             <dl class="fj-datos">${datos.map(([k, v, u2]) => `<div><dt>${k}</dt><dd>${v !== '' && v != null ? esc(v) + u2 : '–'}</dd></div>`).join('')}</dl>
           </button>`;
         }).join('')}</div>
@@ -359,7 +360,30 @@ function htmlPlantilla() {
 function abrirJugador(j) {
   const nuevo = !j;
   const w = j ? { ...j } : { id: uid(), dorsal: '', nombre: '', pos: '' };
+  w.anio = anioNac(w) ?? '';
+  w.lesiones = (w.lesiones || []).map((l) => ({ ...l }));
   const hist = nuevo ? [] : medidas(w.id);
+  const ultPeso = hist.find((m) => num(m.peso) !== '');
+  let lesEd = null; // lesión que se está añadiendo o editando
+  const ordenLes = () => [...w.lesiones].sort((a, b) => (b.baja || '').localeCompare(a.baja || ''));
+  const fechaAnio = (f) => (f ? `${fechaCorta(f)} ${deIso(f).getFullYear()}` : '');
+  const diasBaja = (l) => Math.max(0, Math.round((deIso(l.alta || hoy()) - deIso(l.baja)) / 864e5));
+  const htmlLesEd = () => `
+    <div class="les-ed">
+      <div class="rejilla-3">
+        <label class="campo"><span>Tipo de lesión</span><input data-l="tipo" list="tipos-lesion" value="${esc(lesEd.tipo || '')}" maxlength="60" placeholder="Muscular, esguince…"></label>
+        <label class="campo"><span>Fecha de baja</span><input type="date" data-l="baja" value="${esc(lesEd.baja || '')}"></label>
+        <label class="campo"><span>Fecha de alta</span><input type="date" data-l="alta" value="${esc(lesEd.alta || '')}"></label>
+      </div>
+      <label class="campo"><span>Descripción</span><textarea data-l="descripcion" rows="2" maxlength="500">${esc(lesEd.descripcion || '')}</textarea></label>
+      <p class="les-error" hidden></p>
+      <div class="fila">
+        ${w.lesiones.some((l) => l.id === lesEd.id) ? '<button type="button" class="btn peq peligro" data-les-borrar>Borrar lesión</button>' : ''}
+        <span class="espacio"></span>
+        <button type="button" class="btn peq" data-les-cancelar>Cancelar</button>
+        <button type="button" class="btn peq prim" data-les-guardar>Guardar lesión</button>
+      </div>
+    </div>`;
   const caja = abrirModal('<form class="form-modal" id="f-jug"></form>');
   caja.classList.add('ancha');
   const f = caja.querySelector('form');
@@ -378,12 +402,19 @@ function abrirJugador(j) {
       <div class="rejilla-3">
         <label class="campo"><span>Posición</span><select name="pos">${POSICIONES.map((p) => `<option value="${p}" ${p === (w.pos || '') ? 'selected' : ''}>${p || '—'}</option>`).join('')}</select></label>
         <label class="campo"><span>Lateralidad</span><select name="lateralidad">${LATERALIDAD.map((p) => `<option value="${p}" ${p === (w.lateralidad || '') ? 'selected' : ''}>${p || '—'}</option>`).join('')}</select></label>
-        <label class="campo"><span>Fecha de nacimiento</span><input type="date" name="nacimiento" value="${esc(w.nacimiento || '')}"></label>
+        <label class="campo"><span>Año de nacimiento</span><input type="number" name="anio" value="${esc(w.anio)}" min="1940" max="${new Date().getFullYear()}" step="1" inputmode="numeric" placeholder="${new Date().getFullYear() - 20}"></label>
         <label class="campo"><span>Altura (cm)</span><input type="number" name="altura" value="${esc(w.altura ?? '')}" min="100" max="230"></label>
-        <label class="campo"><span>Peso (kg)</span><input type="number" name="peso" value="${esc(w.peso ?? '')}" min="30" max="150" step="0.1"></label>
-        <label class="campo"><span>Teléfono</span><input type="tel" name="telefono" value="${esc(w.telefono || '')}"></label>
+        <div class="campo"><span>Peso</span><output class="dato-fijo" title="Se toma de la última medición de pliegues">${ultPeso ? `<b>${esc(ultPeso.peso)} kg</b> <small>${fechaAnio(ultPeso.fecha)}</small>` : '<small>Sin mediciones de pliegues</small>'}</output></div>
       </div>
       <label class="campo"><span>Notas</span><textarea name="notas" rows="3">${esc(w.notas || '')}</textarea></label>
+      <h4 class="sec-t">Lesiones ${lesionActual(w) ? '<span class="les-chip">En curso</span>' : ''}<span class="espacio"></span>${lesEd ? '' : '<button type="button" class="btn peq" data-les-nueva>＋ Añadir lesión</button>'}</h4>
+      ${lesEd ? htmlLesEd() : ''}
+      ${w.lesiones.length ? `<table class="tabla lesiones"><tr><th>Lesión</th><th>Baja</th><th>Alta</th><th>Días</th></tr>
+        ${ordenLes().map((l) => `<tr data-les="${l.id}" class="${lesionActual({ lesiones: [l] }) ? 'en-curso' : ''}${lesEd?.id === l.id ? ' editando' : ''}" title="Editar lesión">
+          <td><b>${esc(l.tipo || 'Lesión')}</b>${l.descripcion ? `<small>${esc(l.descripcion)}</small>` : ''}</td>
+          <td>${fechaAnio(l.baja)}</td><td>${l.alta ? fechaAnio(l.alta) : '<em>Sin alta</em>'}</td><td>${diasBaja(l)}</td></tr>`).join('')}</table>`
+        : (lesEd ? '' : '<p class="nota-vacia">Sin lesiones registradas.</p>')}
+      <datalist id="tipos-lesion">${['Muscular', 'Rotura fibrilar', 'Contractura', 'Sobrecarga', 'Esguince', 'Ligamentosa', 'Tendinopatía', 'Fractura', 'Contusión', 'Meniscal', 'Pubalgia', 'Conmoción'].map((t) => `<option value="${t}">`).join('')}</datalist>
       ${hist.length ? `<h4 class="sec-t">Pliegues</h4><table class="tabla"><tr><th>Fecha</th><th>Peso</th><th>Σ pliegues</th></tr>
         ${hist.map((m) => `<tr><td>${fechaCorta(m.fecha)} ${deIso(m.fecha).getFullYear()}</td><td>${m.peso !== '' ? esc(m.peso) + ' kg' : '–'}</td><td>${m.pliegues !== '' ? esc(m.pliegues) + ' mm' : '–'}</td></tr>`).join('')}</table>` : ''}
       <div class="fila sep">
@@ -395,10 +426,22 @@ function abrirJugador(j) {
   };
   const leer = () => {
     const d = new FormData(f);
-    for (const k of ['nombre', 'dorsal', 'pos', 'lateralidad', 'nacimiento', 'telefono', 'notas']) w[k] = (d.get(k) || '').trim();
+    for (const k of ['nombre', 'dorsal', 'pos', 'lateralidad', 'notas']) w[k] = (d.get(k) || '').trim();
     w.altura = num(d.get('altura'));
-    w.peso = num(d.get('peso'));
+    w.anio = num(d.get('anio'));
+    if (lesEd) for (const el of f.querySelectorAll('[data-l]')) lesEd[el.dataset.l] = el.value.trim();
   };
+  // Pasa la lesión del editor a la lista; devuelve un error si no es válida.
+  const aplicarLesion = () => {
+    if (!lesEd) return '';
+    if (!lesEd.baja) return 'Pon la fecha de baja.';
+    if (lesEd.alta && lesEd.alta < lesEd.baja) return 'La fecha de alta no puede ser anterior a la de baja.';
+    const i = w.lesiones.findIndex((l) => l.id === lesEd.id);
+    if (i >= 0) w.lesiones[i] = lesEd; else w.lesiones.push(lesEd);
+    lesEd = null;
+    return '';
+  };
+  const errorLesion = (msg) => { const p = f.querySelector('.les-error'); p.textContent = msg; p.hidden = false; };
   pintar();
   f.addEventListener('change', async (e) => {
     if (!e.target.matches('[data-foto]') || !e.target.files[0]) return;
@@ -409,6 +452,15 @@ function abrirJugador(j) {
   f.addEventListener('click', (e) => {
     if (e.target.closest('[data-x]')) return cerrarModal();
     if (e.target.closest('[data-quitar-foto]')) { leer(); delete w.foto; return pintar(); }
+    if (e.target.closest('[data-les-nueva]')) { leer(); lesEd = { id: uid(), tipo: '', descripcion: '', baja: hoy(), alta: '' }; pintar(); return f.querySelector('[data-l="tipo"]').focus(); }
+    if (e.target.closest('[data-les-cancelar]')) { leer(); lesEd = null; return pintar(); }
+    if (e.target.closest('[data-les-guardar]')) { leer(); const err = aplicarLesion(); return err ? errorLesion(err) : pintar(); }
+    if (e.target.closest('[data-les-borrar]')) {
+      if (!confirm('¿Borrar esta lesión del historial?')) return;
+      leer(); w.lesiones = w.lesiones.filter((l) => l.id !== lesEd.id); lesEd = null; return pintar();
+    }
+    const fila = e.target.closest('tr[data-les]');
+    if (fila && !lesEd) { leer(); lesEd = { ...w.lesiones.find((l) => l.id === fila.dataset.les) }; return pintar(); }
     if (e.target.closest('[data-baja]')) {
       if (!confirm(`¿Quitar a ${w.nombre || 'este jugador'} de la plantilla? En los cortes de vídeo donde ya está marcado se seguirá viendo.`)) return;
       j.baja = true;
@@ -420,8 +472,13 @@ function abrirJugador(j) {
   f.onsubmit = (e) => {
     e.preventDefault();
     leer();
+    const err = aplicarLesion();
+    if (err) return errorLesion(err);
+    // Campos que ya no se usan en la ficha
+    delete w.telefono; delete w.peso; delete w.nacimiento;
+    if (!w.lesiones.length) delete w.lesiones;
     if (nuevo) E.jugadores.push(w);
-    else Object.assign(j, w);
+    else { for (const k of ['telefono', 'peso', 'nacimiento', 'lesiones']) delete j[k]; Object.assign(j, w); }
     guardarEquipo();
     cerrarModal();
     pintarVista();

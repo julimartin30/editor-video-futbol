@@ -50,7 +50,7 @@ Ficheros: `js/cripto.js` (cifrado), `js/github.js` (API de contenidos de GitHub)
    - **Pliegues**: peso y suma de pliegues de cada jugador.
 4. **Menú lateral**:
    - **Análisis de vídeo**: el editor de cortes (ver abajo), con los análisis del equipo.
-   - **Plantilla**: fichas de los jugadores por posición, con foto, dorsal, edad, altura, peso y último Σ de pliegues. Cada ficha guarda también lateralidad, teléfono, notas y el historial de pliegues.
+   - **Plantilla**: fichas de los jugadores por posición, con foto, dorsal, edad (por año de nacimiento), altura, y el peso y Σ de pliegues de la última medición. Cada ficha guarda también lateralidad, notas, el historial de pliegues y el de lesiones (tipo, descripción, fechas de baja y alta); los jugadores lesionados llevan una cruz roja en la foto.
    - **Semanas**: objetivo, carga (baja, media o alta), contenidos tácticos y físicos y observaciones de cada semana, junto a sus días con los partidos y entrenamientos (y los ejercicios de cada sesión).
    - **Ejercicios**: catálogo de la temporada agrupado por tipo, con búsqueda por nombre. Cada ejercicio tiene el formato de la hoja: tiempo, estructura (por ejemplo 3x2 / 4x4), dimensiones (40x20), descripción y **descripción gráfica**, que se dibuja en una pizarra de pista de fútbol sala con jugadores de dos equipos, porteros, comodines, balones, conos y flechas de movimiento, pase y conducción (o se sustituye por una imagen).
 

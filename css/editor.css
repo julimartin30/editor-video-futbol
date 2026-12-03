@@ -488,3 +488,9 @@ details.pegar textarea { margin-top: 4px; }
 .pista-dibujo .carrera { stroke-dasharray: 130; stroke-dashoffset: 130; animation: trazo 1s .35s cubic-bezier(.3, .7, .3, 1) forwards; }
 @keyframes trazo { to { stroke-dashoffset: 0; } }
 .version { font: 600 13px var(--marcador-letra); color: var(--pintura-3); margin-left: 6px; }
+/* Jugador lesionado: cruz roja en la esquina superior izquierda de la foto */
+.av-lesion {
+  position: absolute; left: -4px; top: -4px; width: 40%; max-width: 30px; min-width: 16px; aspect-ratio: 1;
+  display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px #dc2626;
+}
+.av-lesion svg { width: 72%; height: 72%; fill: #dc2626; }

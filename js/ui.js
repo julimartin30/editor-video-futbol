@@ -1,5 +1,5 @@
 // Piezas de interfaz compartidas por la gestión del equipo y el editor de vídeo.
-import { $, esc } from './util.js?v=2026-12-03.14';
+import { $, esc } from './util.js?v=2026-12-03.15';
 
 // ---------------------------------------------------------------------------
 // Ventana modal
@@ -62,7 +62,16 @@ export const POSICIONES = ['', 'Portero', 'Cierre', 'Ala', 'Pívot', 'Universal'
 export const ordenDorsal = (a, b) => (parseInt(a.dorsal) || 999) - (parseInt(b.dorsal) || 999) || (a.nombre || '').localeCompare(b.nombre || '');
 export const iniciales = (j) => (j.nombre || '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 // Foto redonda con el dorsal en la esquina inferior derecha.
-export const avatarJug = (j) => `<span class="avatar"${j.foto ? ` style="background-image:url(${j.foto})"` : ''}>${j.foto ? '' : `<i>${esc(iniciales(j))}</i>`}${j.dorsal ? `<b class="av-dorsal">${esc(j.dorsal)}</b>` : ''}</span>`;
+// Lesión en curso: dada de baja (hoy o antes) y sin alta, o con el alta aún por llegar.
+export const lesionActual = (j) => {
+  const h = iso(new Date());
+  return (j?.lesiones || []).filter((l) => l.baja && l.baja <= h && (!l.alta || l.alta > h)).sort((a, b) => b.baja.localeCompare(a.baja))[0] || null;
+};
+// Foto redonda con el dorsal en la esquina inferior derecha y una cruz roja si está lesionado.
+export const avatarJug = (j) => {
+  const les = lesionActual(j);
+  return `<span class="avatar${les ? ' lesionado' : ''}"${j.foto ? ` style="background-image:url(${j.foto})"` : ''}>${j.foto ? '' : `<i>${esc(iniciales(j))}</i>`}${j.dorsal ? `<b class="av-dorsal">${esc(j.dorsal)}</b>` : ''}${les ? `<b class="av-lesion" title="Lesionado${les.tipo ? ': ' + esc(les.tipo) : ''}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3.6 1h2.8v2.6H9v2.8H6.4V9H3.6V6.4H1V3.6h2.6z"/></svg></b>` : ''}</span>`;
+};
 
 // Reduce una imagen. Con `cuadrado`, recorta un cuadrado algo alto (donde suele estar la cara).
 export async function reducirImagen(file, { lado = 192, cuadrado = true, calidad = 0.85, tipo = 'image/jpeg' } = {}) {
@@ -102,8 +111,11 @@ export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'ju
 export const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 export const fechaLarga = (s) => deIso(s).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 export const fechaCorta = (s) => deIso(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+// Año de nacimiento (o fecha completa de fichas antiguas): edad que cumple este año.
+export const anioNac = (j) => parseInt(j?.anio) || (j?.nacimiento ? parseInt(j.nacimiento) : null) || null;
 export function edad(nac) {
   if (!nac) return null;
+  if (/^\d{4}$/.test(String(nac))) return new Date().getFullYear() - Number(nac);
   const n = deIso(nac), h = new Date();
   return h.getFullYear() - n.getFullYear() - (h < new Date(h.getFullYear(), n.getMonth(), n.getDate()) ? 1 : 0);
 }
