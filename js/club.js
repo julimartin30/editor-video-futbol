@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.2';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.2';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.2';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.2';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.3';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.3';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.3';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.3';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.2';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.2';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.2';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.2';
+} from './ui.js?v=2026-12-04.3';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.3';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.3';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.3';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -583,14 +583,14 @@ function abrirJugador(j) {
 // Semanas
 // ---------------------------------------------------------------------------
 function semana(l) {
-  return semanas.get(l) || { id: `${E.id}_${l}`, equipoId: E.id, lunes: l, objetivo: '', carga: '', tactico: '', fisico: '', notas: '' };
+  return semanas.get(l) || { id: `${E.id}_${l}`, equipoId: E.id, lunes: l, objetivo: '', otros: '', carga: '', tactico: '', fisico: '', notas: '', feedback: '', rivalNotas: '' };
 }
 
 function htmlSemana() {
   const l = semanaVista;
   const s = semana(l);
   const h = hoy();
-  const conInfo = [...semanas.values()].filter((x) => x.objetivo || x.tactico || x.fisico || x.notas).sort((a, b) => a.lunes.localeCompare(b.lunes));
+  const conInfo = [...semanas.values()].filter((x) => ['objetivo', 'otros', 'tactico', 'fisico', 'notas', 'feedback', 'rivalNotas'].some((k) => x[k])).sort((a, b) => a.lunes.localeCompare(b.lunes));
   return `
     <header class="vista-cab">
       <h1>Semana ${semanaIso(l)}</h1>
@@ -604,9 +604,11 @@ function htmlSemana() {
       ${conInfo.length ? `<select data-sem-ir aria-label="Ir a una semana"><option value="">Semanas planificadas…</option>
         ${conInfo.map((x) => `<option value="${x.lunes}" ${x.lunes === l ? 'selected' : ''}>S${semanaIso(x.lunes)} · ${fechaCorta(x.lunes)}${x.objetivo ? ' · ' + esc(x.objetivo.slice(0, 40)) : ''}</option>`).join('')}</select>` : ''}
     </header>
+    ${htmlRivales(l, s)}
     <div class="semana">
       <section class="sem-info">
         <label class="campo"><span>Objetivo</span><input data-s="objetivo" value="${esc(s.objetivo)}" maxlength="160"></label>
+        <label class="campo"><span>Otros objetivos</span><textarea data-s="otros" rows="3" placeholder="Objetivos individuales, de grupo, de grupo de porteros…">${esc(s.otros || '')}</textarea></label>
         <div class="campo"><span>Carga</span><div class="seg">${['Baja', 'Media', 'Alta'].map((c) => `<button type="button" class="${s.carga === c ? 'on' : ''}" data-carga="${c}">${c}</button>`).join('')}</div></div>
         <label class="campo"><span>Contenidos tácticos</span><textarea data-s="tactico" rows="4">${esc(s.tactico)}</textarea></label>
         <label class="campo"><span>Contenidos físicos</span><textarea data-s="fisico" rows="3">${esc(s.fisico)}</textarea></label>
@@ -627,6 +629,39 @@ function htmlSemana() {
         }).join('')}
       </section>
     </div>`;
+}
+
+// Rival de la última jornada (antes de esta semana) y del próximo partido (desde el lunes).
+function htmlRivales(l, s) {
+  const ps = eventos.filter((ev) => ev.tipo === 'partido').sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
+  const ult = ps.filter((ev) => ev.fecha < l).pop();
+  const prox = ps.find((ev) => ev.fecha >= l);
+  const fechaP = (ev) => `${DIAS[(deIso(ev.fecha).getDay() + 6) % 7]} ${deIso(ev.fecha).getDate()} ${MESES[deIso(ev.fecha).getMonth()].slice(0, 3)}${ev.hora ? ' · ' + esc(horaCorta(ev.hora)) : ''}`;
+  const tarjeta = (ev, etiqueta) => {
+    if (!ev) return `<div class="riv-vacio">${etiqueta === 'ult' ? 'No hay partidos anteriores en el calendario.' : 'No hay ningún partido programado a partir de esta semana.'}</div>`;
+    const r = resultado(ev);
+    const gf = +ev.golesFavor, gc = +ev.golesContra;
+    const veredicto = r ? (gf > gc ? ['Victoria', 'v'] : gf < gc ? ['Derrota', 'd'] : ['Empate', 'e']) : null;
+    const dias = Math.round((deIso(ev.fecha) - deIso(hoy())) / 864e5);
+    return `<button type="button" class="riv-partido" data-ev="${ev.id}" title="Abrir el partido">
+      <span class="riv-meta">${ev.jornada ? `<b>J${esc(ev.jornada)}</b>` : ''}${ev.condicion === 'visitante' ? 'Visitante' : 'Local'} · ${fechaP(ev)}</span>
+      <span class="riv-nombre">${esc(ev.rival || 'Rival sin nombre')}</span>
+      ${r ? `<span class="riv-res ${veredicto[1]}"><b>${r}</b>${veredicto[0]}</span>` : ''}
+      ${!r && etiqueta === 'prox' ? `<span class="riv-meta">${ev.lugar ? esc(ev.lugar) + ' · ' : ''}${dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : dias > 1 ? `en ${dias} días` : ''}</span>` : ''}
+    </button>`;
+  };
+  return `<div class="sem-rivales">
+    <section class="riv riv-ult">
+      <h3 class="riv-t">Última jornada</h3>
+      ${tarjeta(ult, 'ult')}
+      <label class="campo"><span>Feedback de competición para la semana</span><textarea data-s="feedback" rows="3" placeholder="Qué funcionó, qué corregir esta semana…">${esc(s.feedback || '')}</textarea></label>
+    </section>
+    <section class="riv riv-prox">
+      <h3 class="riv-t">Próximo rival</h3>
+      ${tarjeta(prox, 'prox')}
+      <label class="campo"><span>Anotaciones sobre el próximo rival</span><textarea data-s="rivalNotas" rows="3" placeholder="Sistema, jugadores clave, ABP, portero…">${esc(s.rivalNotas || '')}</textarea></label>
+    </section>
+  </div>`;
 }
 
 let tSemana;
