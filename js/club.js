@@ -1,18 +1,18 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.14';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.14';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.14';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.14';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.15';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.15';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.15';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.15';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.14';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.14';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.14';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.14';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-04.14';
+} from './ui.js?v=2026-12-04.15';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.15';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.15';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.15';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-04.15';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -196,6 +196,9 @@ function abrirEquipo(eq) {
       </div>
       <label class="campo"><span>Entidad</span><input name="entidad" value="${esc(w.entidad || '')}" maxlength="80" list="lista-entidades" placeholder="Club al que pertenece">
         <datalist id="lista-entidades">${[...new Set(equipos.map((x) => (x.entidad || '').trim()).filter(Boolean))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist></label>
+      <label class="campo"><span>Campo habitual</span><input name="campo" value="${esc(w.campo || '')}" maxlength="80" list="lista-campos" placeholder="Pabellón donde entrena y juega de local">
+        <datalist id="lista-campos">${[...new Set(equipos.map((x) => (x.campo || '').trim()).filter(Boolean))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+        <small class="muted">Se pone por defecto como instalación de los entrenamientos y como lugar de los partidos en casa.</small></label>
       <div class="campo"><span>Escudo de la entidad</span>
         <div class="escudo-ed"><span id="escudo-prev"></span>
           <label class="btn peq">Subir imagen<input type="file" accept="image/*" data-escudo hidden></label>
@@ -262,6 +265,7 @@ function abrirEquipo(eq) {
     w.temporada = d.get('temporada').trim();
     w.abrev = (d.get('abrev') || '').trim();
     w.entidad = (d.get('entidad') || '').trim();
+    w.campo = (d.get('campo') || '').trim();
     if (nuevoLogo !== undefined) {
       if (claveEnt(w.entidad)) {
         if (nuevoLogo) logos[claveEnt(w.entidad)] = nuevoLogo; else delete logos[claveEnt(w.entidad)];
@@ -1245,9 +1249,13 @@ function completarEvento(ev) {
   return ev;
 }
 
+/** Campo habitual del equipo: instalación de los entrenamientos y lugar de los partidos en casa. */
+const lugarPorDefecto = (ev) => (ev.tipo === 'entrenamiento' || (ev.tipo === 'partido' && ev.condicion !== 'visitante') ? (E?.campo || '') : '');
 function nuevoEvento(tipo, fecha) {
   const t = TIPOS_EV[tipo];
-  return completarEvento({ id: uid(), equipoId: E.id, tipo, fecha, hora: t.hora, duracion: t.duracion, lugar: '', notas: '' });
+  const ev = completarEvento({ id: uid(), equipoId: E.id, tipo, fecha, hora: t.hora, duracion: t.duracion, lugar: '', notas: '' });
+  ev.lugar = lugarPorDefecto(ev);
+  return ev;
 }
 
 // `est` permite volver a la ficha tras editar un ejercicio, sin perder los cambios.
@@ -1370,7 +1378,13 @@ function abrirEvento(ev, est = {}) {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.cond) {
+      // Local ↔ visitante: el campo habitual entra o sale del lugar (si no se ha escrito otro)
+      const antes = lugarPorDefecto(w);
       w.condicion = b.dataset.cond;
+      if (!w.lugar || w.lugar === antes) {
+        w.lugar = lugarPorDefecto(w);
+        const li = box.querySelector('[data-e=lugar]'); if (li) li.value = w.lugar;
+      }
       b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
       return;
     }
@@ -1400,8 +1414,10 @@ function abrirEvento(ev, est = {}) {
       return pintar();
     }
     if (b.dataset.cambiarTipo) {
+      const antes = lugarPorDefecto(w);
       w.tipo = b.dataset.cambiarTipo;
       completarEvento(w);
+      if (!w.lugar || w.lugar === antes) w.lugar = lugarPorDefecto(w);
       return pintar();
     }
     if (b.dataset.anadirEj) {
@@ -1769,6 +1785,7 @@ function abrirImportarCal() {
     for (const p of nuevos) {
       const ev = nuevoEvento('partido', p.fecha);
       Object.assign(ev, { hora, rival: p.rival, condicion: p.condicion, competicion, jornada: String(p.jornada) });
+      ev.lugar = lugarPorDefecto(ev);
       completarConv(ev);
       ev.conv.citacion = citacionPorDefecto(ev);
       await almacen.poner('eventos', ev);
