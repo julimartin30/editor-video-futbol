@@ -784,3 +784,43 @@ a.btn { text-decoration: none; }
 .marcador-in > b { margin-top: 10px; }
 .mc-eq { display: grid; justify-items: center; gap: 3px; max-width: 120px; }
 .mc-eq small { font: 600 12.5px/1.15 var(--estrecha); color: var(--pintura-2); text-align: center; overflow-wrap: anywhere; }
+
+/* ---------- Pestaña Pizarra ---------- */
+.pzv-ayuda { font-size: 13.5px; max-width: 520px; text-align: right; }
+.pzv { display: flex; flex-direction: column; }
+.pzv .pz-lienzo { flex: 1; min-height: 0; display: grid; place-items: center; background: #b3262e; }
+.pzv .pz-lienzo .pista-ej { width: 100%; height: auto; max-height: calc(100vh - 230px); display: block; }
+.pzv-sep { width: 1.5px; align-self: stretch; margin: 2px 4px; background: var(--raya); }
+.pzv-rec { width: auto; padding: 0 10px; gap: 6px; display: inline-flex; align-items: center; font: 700 14px var(--estrecha); }
+.pzv-rec i { width: 11px; height: 11px; border-radius: 50%; background: #e11d2e; flex: none; }
+.pzv-rec.grabando { background: #e11d2e; color: #fff; border-color: #e11d2e; font-variant-numeric: tabular-nums; }
+.pzv-rec.grabando i { background: #fff; border-radius: 2px; animation: pzv-latido 1s steps(2, start) infinite; }
+@keyframes pzv-latido { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .pzv-rec.grabando i { animation: none; } }
+/* Pantalla completa: la pizarra ocupa toda la ventana (también donde el navegador no tiene la API) */
+.pzv.pzv-completa { position: fixed; inset: 0; z-index: 60; border: 0; border-radius: 0; background: #b3262e; }
+.pzv.pzv-completa .pz-lienzo .pista-ej { width: auto; max-width: 100%; height: 100%; max-height: none; }
+.pzv.pzv-completa .pz-lienzo { padding: 6px; }
+body.pzv-completa-on { overflow: hidden; }
+body.pzv-completa-on #btn-mas { display: none; }
+.pzv-clips { margin-top: 6px; }
+.pzv-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pzv-lista li { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px; border: 1.5px solid var(--raya); border-radius: var(--radio); background: var(--pista-alta); }
+.pzv-mini { position: relative; padding: 0; border: 0; background: #b3262e; border-radius: 4px; overflow: hidden; cursor: pointer; line-height: 0; }
+.pzv-mini img { width: 132px; aspect-ratio: 420 / 220; object-fit: cover; display: block; }
+.pzv-mini b { position: absolute; right: 4px; bottom: 4px; padding: 2px 5px; border-radius: 3px; background: rgba(0, 0, 0, .72); color: #fff; font: 700 12px/1.2 var(--estrecha); }
+.pzv-datos { display: grid; gap: 3px; min-width: 0; }
+.pzv-datos input { font: 700 16px var(--estrecha); border-color: transparent; background: none; padding: 3px 6px; margin-left: -6px; }
+.pzv-datos input:hover, .pzv-datos input:focus { border-color: var(--raya); background: var(--pista); }
+.pzv-datos small { color: var(--pintura-2); }
+.pzv-acc { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+.pzv-nota { font-size: 13px; margin-top: 8px; }
+.pzv-ver video { width: 100%; max-height: 70vh; background: #000; display: block; border-radius: 4px; }
+.pzv-ver p { margin: 8px 0 0; }
+@media (max-width: 640px) {
+  .pzv-ayuda { display: none; }
+  .pzv-lista li { grid-template-columns: 96px minmax(0, 1fr); }
+  .pzv-mini img { width: 96px; }
+  .pzv-acc { grid-column: 1 / -1; justify-content: flex-start; }
+  .pzv .pz-lienzo .pista-ej { max-height: none; }
+}

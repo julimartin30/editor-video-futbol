@@ -7,7 +7,7 @@
 // Si el nombre solo coincide en parte («GÓMEZ» para «Pablo Gómez»), vale cuando el
 // dorsal de esa línea es el del jugador (sin ceros a la izquierda: 7 = 07).
 
-import { cargarPdfjs, claveNombre } from './calendario-pdf.js?v=2026-12-04.16';
+import { cargarPdfjs, claveNombre } from './calendario-pdf.js?v=2026-12-04.17';
 
 const VACIAS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'i', 'da', 'do', 'dos']);
 const tokens = (s) => claveNombre(s).split(' ').filter((t) => t && !VACIAS.has(t));

@@ -1,18 +1,19 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.16';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.16';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.16';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.16';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.17';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.17';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.17';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.17';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.16';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.16';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.16';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.16';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-04.16';
+} from './ui.js?v=2026-12-04.17';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.17';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.17';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.17';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-04.17';
+import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-04.17';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -38,7 +39,7 @@ const TIPOS_EJ = {
   'Vuelta a la calma': '#94a3b8',
 };
 const colorTipo = (t) => TIPOS_EJ[t] || '#7591ad';
-const VISTAS = ['calendario', 'analisis', 'plantilla', 'semanas', 'ejercicios'];
+const VISTAS = ['calendario', 'analisis', 'plantilla', 'semanas', 'ejercicios', 'pizarra'];
 const LATERALIDAD = ['', 'Diestro', 'Zurdo', 'Ambidiestro'];
 const COLORES_EQ = ['#38c6e8', '#ffb627', '#ef4444', '#22c55e', '#a855f7', '#f1f4f7', '#3b82f6', '#f97316'];
 
@@ -307,13 +308,15 @@ function pintarVista() {
     a.toggleAttribute('aria-current', a.dataset.vista === vista);
   });
   const enAnalisis = vista === 'analisis';
+  pararPizarra(); // si se estaba grabando la pizarra, el clip se termina y se guarda
   $('#inicio').hidden = !enAnalisis;
   vistaEl.hidden = enAnalisis;
   $('#btn-mas').hidden = !['calendario', 'semanas'].includes(vista);
   if (enAnalisis) return mostrarAnalisis(E, { guardarEquipo, alCerrar: () => pintarVista(), jugadoresEntidad });
-  vistaEl.innerHTML = { calendario: htmlCalendario, plantilla: htmlPlantilla, semanas: htmlSemana, ejercicios: htmlEjercicios }[vista]();
+  vistaEl.innerHTML = { calendario: htmlCalendario, plantilla: htmlPlantilla, semanas: htmlSemana, ejercicios: htmlEjercicios, pizarra: htmlPizarraVista }[vista]();
   vistaEl.querySelectorAll('[data-li]').forEach(ajustarAlto);
   vistaEl.dataset.vista = vista;
+  if (vista === 'pizarra') montarPizarra(vistaEl, E);
 }
 
 $('#club-equipo').addEventListener('click', () => ir());

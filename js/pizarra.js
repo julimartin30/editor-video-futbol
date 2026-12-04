@@ -9,6 +9,7 @@ export const COLORES_JUG = {
   amarillo: { color: '#f2d02c', nombre: 'Comodín' },
 };
 const TINTA = '#1d2733';
+export const COLORES_TRAZO = { rojo: '#e11d2e', negro: '#1d2733', blanco: '#ffffff' };
 let nSvg = 0;
 
 function pistaFondo() {
@@ -38,6 +39,14 @@ function elementoSvg(e, i, id) {
   }
   if (e.t === 'cono') {
     return `<g ${d} class="pz-el"><path d="M${e.x} ${e.y - 7}L${e.x + 5.5} ${e.y + 5}H${e.x - 5.5}Z" fill="#f59e0b" stroke="${TINTA}" stroke-width="1"/></g>`;
+  }
+  if (e.t === 'trazo') {
+    // Rotulador a mano alzada
+    const pts = e.p || [];
+    if (!pts.length) return '';
+    const path = 'M' + pts.map(([x, y]) => `${x} ${y}`).join('L');
+    const color = COLORES_TRAZO[e.c] || COLORES_TRAZO.rojo;
+    return `<g ${d} class="pz-el"><path d="${path}" fill="none" stroke="transparent" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="${path}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
   }
   if (e.t === 'flecha') {
     const dash = e.estilo === 'pase' ? ' stroke-dasharray="6 4"' : '';
@@ -78,11 +87,17 @@ export const HERRAMIENTAS = [
   ['flecha:mov', 'Movimiento (flecha continua)', '<path d="M4 18L18 6M11 6h7v7" fill="none"/>'],
   ['flecha:pase', 'Pase (flecha discontinua)', '<path d="M4 18L18 6" fill="none" stroke-dasharray="3 3"/><path d="M11 6h7v7" fill="none"/>'],
   ['flecha:conduccion', 'Conducción (flecha ondulada)', '<path d="M3 17q2-4 4-1t4-1 4-1 3-6" fill="none"/><path d="M14 7h5v5" fill="none"/>'],
+  ['trazo:rojo', 'Rotulador rojo (dibujo a mano alzada)', `<path d="M3 21l2.5-.8L17 8.7 15.3 7 3.8 18.5z" fill="none"/><circle cx="18.5" cy="18.5" r="3.2" fill="${COLORES_TRAZO.rojo}"/>`],
+  ['trazo:negro', 'Rotulador negro (dibujo a mano alzada)', `<path d="M3 21l2.5-.8L17 8.7 15.3 7 3.8 18.5z" fill="none"/><circle cx="18.5" cy="18.5" r="3.2" fill="${COLORES_TRAZO.negro}"/>`],
   ['borrar', 'Borrar elemento', '<path d="M6 6l12 12M18 6L6 18" fill="none"/>'],
 ];
 
-/** Editor de la pizarra dentro de `cont`. `dibujo` se modifica en el sitio; `alCambiar` avisa. */
-export function editorPizarra(cont, dibujo, alCambiar = () => {}) {
+/**
+ * Editor de la pizarra dentro de `cont`. `dibujo` se modifica en el sitio; `alCambiar` avisa.
+ * Opciones: `extra` (HTML que se añade al final de la barra) y `alPintar(svg)` (cada vez que se
+ * redibuja, también mientras se arrastra: lo usa la grabación).
+ */
+export function editorPizarra(cont, dibujo, alCambiar = () => {}, { extra = '', alPintar = null } = {}) {
   let herr = 'jug:azul';
   const historial = [];
   let arrastre = null;
@@ -92,6 +107,7 @@ export function editorPizarra(cont, dibujo, alCambiar = () => {}) {
       <span class="espacio"></span>
       <button type="button" class="pz-h" data-acc="deshacer" title="Deshacer" aria-label="Deshacer"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12" fill="none"/></svg></button>
       <button type="button" class="pz-h" data-acc="limpiar" title="Vaciar la pizarra" aria-label="Vaciar">🗑</button>
+      ${extra}
     </div>
     <div class="pz-lienzo"></div>`;
   const lienzo = cont.querySelector('.pz-lienzo');
@@ -100,6 +116,7 @@ export function editorPizarra(cont, dibujo, alCambiar = () => {}) {
     lienzo.innerHTML = svgPista(dibujo, { clase: 'editable' });
     cont.querySelectorAll('[data-h]').forEach((b) => b.classList.toggle('on', b.dataset.h === herr));
     lienzo.dataset.herr = herr.split(':')[0];
+    alPintar?.(lienzo.querySelector('svg'));
   };
   const guardarEstado = () => { historial.push(JSON.stringify(dibujo)); if (historial.length > 60) historial.shift(); };
   const cambiado = () => { pintar(); alCambiar(dibujo); };
@@ -129,6 +146,10 @@ export function editorPizarra(cont, dibujo, alCambiar = () => {}) {
       if (i < 0) return;
       guardarEstado();
       arrastre = { i, p0: p, orig: { ...dibujo[i] } };
+    } else if (herr.startsWith('trazo')) {
+      guardarEstado();
+      dibujo.push({ t: 'trazo', c: herr.split(':')[1], p: [[p.x, p.y]] });
+      arrastre = { trazo: dibujo.length - 1 };
     } else if (herr.startsWith('flecha')) {
       guardarEstado();
       dibujo.push({ t: 'flecha', estilo: herr.split(':')[1], x1: p.x, y1: p.y, x2: p.x, y2: p.y });
@@ -145,16 +166,21 @@ export function editorPizarra(cont, dibujo, alCambiar = () => {}) {
   lienzo.addEventListener('pointermove', (e) => {
     if (!arrastre) return;
     const p = punto(e);
-    if (arrastre.nueva != null) {
+    if (arrastre.trazo != null) {
+      const pts = dibujo[arrastre.trazo].p, u = pts[pts.length - 1];
+      if (Math.hypot(p.x - u[0], p.y - u[1]) < 1.5) return;
+      pts.push([p.x, p.y]);
+    } else if (arrastre.nueva != null) {
       Object.assign(dibujo[arrastre.nueva], { x2: p.x, y2: p.y });
     } else {
       const o = arrastre.orig, dx = p.x - arrastre.p0.x, dy = p.y - arrastre.p0.y;
-      dibujo[arrastre.i] = o.t === 'flecha' ? { ...o, x1: o.x1 + dx, y1: o.y1 + dy, x2: o.x2 + dx, y2: o.y2 + dy } : { ...o, x: o.x + dx, y: o.y + dy };
+      dibujo[arrastre.i] = o.t === 'trazo' ? { ...o, p: o.p.map(([x, y]) => [Math.round((x + dx) * 10) / 10, Math.round((y + dy) * 10) / 10]) } : o.t === 'flecha' ? { ...o, x1: o.x1 + dx, y1: o.y1 + dy, x2: o.x2 + dx, y2: o.y2 + dy } : { ...o, x: o.x + dx, y: o.y + dy };
     }
     pintar();
   });
   const soltar = () => {
     if (!arrastre) return;
+    if (arrastre.trazo != null && dibujo[arrastre.trazo].p.length < 2) { dibujo.splice(arrastre.trazo, 1); historial.pop(); }
     if (arrastre.nueva != null) {
       const f = dibujo[arrastre.nueva];
       if (Math.hypot(f.x2 - f.x1, f.y2 - f.y1) < 8) { dibujo.splice(arrastre.nueva, 1); historial.pop(); }
@@ -165,4 +191,5 @@ export function editorPizarra(cont, dibujo, alCambiar = () => {}) {
   lienzo.addEventListener('pointerup', soltar);
   lienzo.addEventListener('pointercancel', soltar);
   pintar();
+  return { pintar, lienzo };
 }
