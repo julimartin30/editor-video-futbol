@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-03.17';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-03.17';
-import { deducir as repoGitHub } from './github.js?v=2026-12-03.17';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-03.17';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.1';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.1';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.1';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.1';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-03.17';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-03.17';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-03.17';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-03.17';
+} from './ui.js?v=2026-12-04.1';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.1';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.1';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.1';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -123,7 +123,7 @@ function mostrarEquipos() {
   E = null;
   $('#club').hidden = true;
   $('#equipos').hidden = false;
-  document.title = 'Futsal Coachdrawer';
+  document.title = '40X20 FutsalHub';
   $('#cuenta').innerHTML = nube.sesion ? htmlCuenta() : repoGitHub() ? '<div class="cuenta-barra sin-cuenta"><span>Trabajas sin usuario: los datos están solo en este dispositivo.</span><span class="espacio"></span><button type="button" class="btn peq" data-cuenta="activar">Activar acceso de entrenadores</button></div>' : '';
   $('#elige-t').textContent = 'Elige equipo';
   const tarjeta = (eq) => `
@@ -260,7 +260,7 @@ function pintarVista() {
   $('#equipos').hidden = true;
   $('#club').hidden = false;
   $('#club').style.setProperty('--eq', E.color || '#38c6e8');
-  document.title = `${E.nombre} · Futsal Coachdrawer`;
+  document.title = `${E.nombre} · 40X20 FutsalHub`;
   $('#club-equipo').innerHTML = `${escudo(E)}<b>${esc(E.nombre)}</b><span class="cambiar" aria-hidden="true">⇄</span>`;
   $$('#club-nav [data-vista]').forEach((a) => {
     a.href = `#/${E.id}/${a.dataset.vista}`;
@@ -857,7 +857,7 @@ function htmlHoja(w) {
       <div class="hj-col"><span></span><span>Tiempo</span><span>Estruc</span><span>Dim</span><span>Descripción</span><span>Descripción gráfica</span></div>
       ${fases || '<p class="hj-vacia">Sin ejercicios</p>'}
     </section>
-    <footer class="hj-pie">${document.querySelector('.logo-mini')?.outerHTML || ''}<span>Futsal Coachdrawer</span></footer>
+    <footer class="hj-pie">${document.querySelector('.logo-mini')?.outerHTML || ''}<span>40X20 FutsalHub</span></footer>
   </article>`;
 }
 

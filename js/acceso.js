@@ -1,10 +1,10 @@
 // Pasarela de acceso: inicio de sesión de entrenadores, «Mi cuenta», panel del
 // administrador (alta de entrenadores con usuario y contraseña), activación
 // inicial y la sección «Entrenadores con acceso» de cada equipo.
-import { esc } from './util.js?v=2026-12-03.17';
-import { abrirModal, cerrarModal, aviso } from './ui.js?v=2026-12-03.17';
-import * as nube from './cuentas.js?v=2026-12-03.17';
-import { deducir } from './github.js?v=2026-12-03.17';
+import { esc } from './util.js?v=2026-12-04.1';
+import { abrirModal, cerrarModal, aviso } from './ui.js?v=2026-12-04.1';
+import * as nube from './cuentas.js?v=2026-12-04.1';
+import { deducir } from './github.js?v=2026-12-04.1';
 
 const ROLES = { entrenador: 'Entrenador', admin: 'Administrador' };
 const urlApp = () => location.origin + location.pathname;
@@ -165,7 +165,7 @@ function abrirMiCuenta() {
 // ---------------------------------------------------------------------------
 // Administración
 // ---------------------------------------------------------------------------
-const textoCredenciales = (u, clave, nueva) => `*Futsal Coachdrawer*\nHola ${u.nombre}, ${nueva ? 'esta es tu nueva contraseña' : 'ya tienes acceso a la app'}.\n\n🔗 ${urlApp()}\n👤 Usuario: ${u.usuario}\n🔑 Contraseña: ${clave}\n\nPuedes cambiar la contraseña en «Mi cuenta».`;
+const textoCredenciales = (u, clave, nueva) => `*40X20 FutsalHub*\nHola ${u.nombre}, ${nueva ? 'esta es tu nueva contraseña' : 'ya tienes acceso a la app'}.\n\n🔗 ${urlApp()}\n👤 Usuario: ${u.usuario}\n🔑 Contraseña: ${clave}\n\nPuedes cambiar la contraseña en «Mi cuenta».`;
 
 function abrirAdministracion(alCambiar, pestaña = 'entrenadores') {
   const tabs = { entrenadores: 'Entrenadores', equipos: 'Equipos', github: 'Clave de GitHub' };

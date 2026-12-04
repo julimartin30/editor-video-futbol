@@ -1,4 +1,4 @@
-# Futsal Coachdrawer · gestión de equipos
+# 40X20 FutsalHub · gestión de equipos
 
 Aplicación web para el cuerpo técnico: calendario del equipo, sesiones de entrenamiento, plantilla, planificación semanal, catálogo de ejercicios y análisis de vídeo de los partidos.
 
@@ -8,7 +8,7 @@ Funciona entera en el navegador. No hay servidor ni cuentas, y **los vídeos no 
 
 ## Diseño
 
-Imagen de marca **Futsal Coachdrawer**: fondo hueso, tinta negra y rojo de pista; rotulación Archivo extendida y negra para la marca y los títulos, Archivo y Archivo Narrow para el resto (`css/marca.css`).
+Imagen de marca **40X20 FutsalHub** (logotipo «40X20 / pizarra / FUTSALHUB by Julimartin»): fondo hueso, tinta negra y rojo de pista; rotulación Archivo extendida y negra para la marca y los títulos, Archivo y Archivo Narrow para el resto (`css/marca.css`).
 
 **Portada** (al estilo de la intro de TRACKME Fitness): el logotipo en negro sobre fondo hueso; al abrir se trazan las líneas de la pista de la pizarra. Al deslizar, las letras se apartan, la pizarra se acerca y sus fichas juegan la jugada (`js/portada.js`), aparece el lema «ALL TOGETHER» y, al seguir, «Elige equipo». Arriba a la derecha, «Ir a equipos» salta la portada. Con «reducir movimiento» activado, todo se muestra quieto.
 
@@ -45,7 +45,7 @@ Ficheros: `js/cripto.js` (cifrado), `js/github.js` (API de contenidos de GitHub)
 2. **Calendario.** Al entrar en un equipo se abre su calendario mensual. A la izquierda de cada semana está su número: púlsalo para ir a esa semana. En el móvil, cada evento se ve en su día como una pastilla del color de su tipo con su icono (balón = partido, cono = entrenamiento, pliegues), y debajo del mes aparece la agenda con la hora, el título, el lugar y el resultado de cada evento; tocar un día con eventos lleva a ese día en la agenda.
 3. **Botón ＋** (abajo a la derecha, también al pulsar un día): añade un evento.
    - **Partido**: rival, local o visitante, competición, lugar, resultado y notas. Desde el partido puedes crear o abrir su **análisis de vídeo**.
-   - **Entrenamiento**: se ve como una **hoja de sesión** con la imagen de Futsal Coachdrawer (cabecera con el equipo y su escudo; fecha, nº de jugadores, nº de porteros y jugadores en recuperación; objetivos generales y específicos; y contenidos con tiempo y horario, estructura, dimensiones, descripción y descripción gráfica), agrupada en **Calentamiento**, **Parte principal** y **Vuelta a la calma**. Se imprime o se guarda en PDF con «Imprimir / PDF». Con «Editar sesión» se añaden ejercicios a cada fase, del catálogo o nuevos, se ordenan con ↑ ↓ y se ajustan sus minutos; los horarios se calculan desde la hora de inicio y la duración de la sesión es la suma de los tiempos de las tareas.
+   - **Entrenamiento**: se ve como una **hoja de sesión** con la imagen de 40X20 FutsalHub (cabecera con el equipo y su escudo; fecha, nº de jugadores, nº de porteros y jugadores en recuperación; objetivos generales y específicos; y contenidos con tiempo y horario, estructura, dimensiones, descripción y descripción gráfica), agrupada en **Calentamiento**, **Parte principal** y **Vuelta a la calma**. Se imprime o se guarda en PDF con «Imprimir / PDF». Con «Editar sesión» se añaden ejercicios a cada fase, del catálogo o nuevos, se ordenan con ↑ ↓ y se ajustan sus minutos; los horarios se calculan desde la hora de inicio y la duración de la sesión es la suma de los tiempos de las tareas.
    - **Convocatoria** (entrenamientos y partidos; en el entrenamiento es lo primero que se rellena, con fecha, hora de inicio, citación e instalación, y de ella salen el nº de jugadores, porteros y «Rec» de la hoja; cualquier convocado se puede marcar como «Rec»): hora de citación (por defecto, la de inicio en entrenamientos y 1 h 30 min antes en partidos), encabezado y jugadores convocados con sus fichas (también de otros equipos de la misma **entidad**, que salen con la abreviatura del equipo, por ejemplo «(Jdh)»). «Texto para WhatsApp» genera el mensaje con el formato habitual (fecha, pabellón, citación, porteros, jugadores y las indicaciones fijas del club; en partidos también rival, hora de inicio y jornada), listo para copiar, compartir o abrir en WhatsApp.
    - **Pliegues**: peso y suma de pliegues de cada jugador.
 4. **Menú lateral**:

@@ -1,5 +1,5 @@
 /* =====================================================================
-   Futsal Coachdrawer · imagen de marca
+   40X20 FutsalHub · imagen de marca
    Hueso, tinta negra y rojo de pista. Todo es «pizarra sobre tablilla»:
    superficies planas de papel con trazo negro de 2 px, sin sombras suaves.
    La rotulación ancha y negra (Archivo 125 % / 900) se reserva para la marca
@@ -28,10 +28,10 @@ h3, h4, h5 { font-family: var(--estrecha); }
 }
 .portada-fija { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; }
 .portada-lockup {
-  margin: 0; display: grid; justify-items: center; gap: 1.4vh; width: min(620px, 90vw);
+  margin: 0; display: grid; justify-items: center; gap: 1.4vh; width: fit-content; max-width: 92vw;
   font-family: var(--ancha); font-weight: 900; font-stretch: 125%; line-height: .9; color: var(--pintura);
 }
-.marca-futsal { font-size: clamp(42px, 11vw, 92px); }
+.marca-futsal { font-size: clamp(46px, 12.4vw, 104px); }
 .marca-coach { font-size: clamp(26px, 7.4vw, 64px); }
 .marca-futsal, .marca-coach, .portada-lockup .marca-by { opacity: calc(1 - var(--fuera)); will-change: transform, opacity; }
 .marca-futsal { transform: translateY(calc(var(--fuera) * -50px)); }
