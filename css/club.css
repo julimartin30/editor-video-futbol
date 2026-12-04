@@ -775,3 +775,8 @@ a.btn { text-decoration: none; }
 .min-tabla td:last-child, .min-tabla th:last-child, .min-tabla td:nth-child(3), .min-tabla th:nth-child(3) { text-align: right; white-space: nowrap; }
 .min-tabla small { color: var(--pintura-2); }
 @media (max-width: 640px) { .min-res { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pp-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.pp-cab > span { font: 600 15px var(--estrecha); color: var(--pintura-2); }
+.pp-cab .btn { cursor: pointer; }
+.pp-min li.del-pdf { border-color: var(--pintura); }
+.pp-min li.del-pdf input { background: #fff6d6; }

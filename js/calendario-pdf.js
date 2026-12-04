@@ -6,7 +6,7 @@
 const RE_JORNADA = /Jornada\s+(\d+)\s*-\s*\(\s*(\d{1,2})[-/](\d{1,2})[-/](\d{4})\s*\)/i;
 
 let pdfjs;
-async function cargarPdfjs() {
+export async function cargarPdfjs() {
   if (!pdfjs) {
     pdfjs = await import('../lib/pdfjs/pdf.min.mjs');
     pdfjs.GlobalWorkerOptions.workerSrc = new URL('../lib/pdfjs/pdf.worker.min.mjs', import.meta.url).href;

@@ -1,17 +1,18 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.11';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.11';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.11';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.11';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.12';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.12';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.12';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.12';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.11';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.11';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.11';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.11';
+} from './ui.js?v=2026-12-04.12';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.12';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.12';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.12';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-04.12';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -1316,7 +1317,25 @@ function abrirEvento(ev, est = {}) {
   box.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.matches('[data-pl-mano]')) { e.preventDefault(); box.querySelector('[data-acc=pl-mano]').click(); }
   });
-  box.addEventListener('change', (e) => {
+  box.addEventListener('change', async (e) => {
+    if (e.target.matches('[data-min-pdf]') && e.target.files[0]) {
+      const archivo = e.target.files[0]; e.target.value = '';
+      // Candidatos: los convocados y el resto de la plantilla (los que tengan minutos y no estén convocados se convocan)
+      const cand = [...convocados(w).map((x) => x.j), ...activos().filter((j) => !w.conv.jugadores.includes(j.id))];
+      let r;
+      try { r = await leerMinutosPdf(archivo, cand); } catch (err) { console.warn(err); return aviso('No se ha podido leer el PDF', '#ef4444'); }
+      const ids = Object.keys(r.minutos);
+      if (!ids.length) return aviso(r.sinTexto ? 'El PDF no tiene texto (¿es una imagen escaneada?)' : 'No se ha encontrado ningún jugador con minutos en el PDF', '#ef4444');
+      w.minutos ||= {};
+      for (const id of ids) {
+        w.minutos[id] = r.minutos[id];
+        if (!w.conv.jugadores.includes(id) && r.minutos[id] > 0) w.conv.jugadores.push(id);
+      }
+      contarConv(); pintar();
+      ids.forEach((id) => box.querySelector(`[data-min="${id}"]`)?.closest('li')?.classList.add('del-pdf'));
+      const falta = convocados(w).filter((x) => r.minutos[x.j.id] == null).map((x) => x.j.nombre || 'Sin nombre');
+      return aviso(`Minutos cargados de ${ids.length} jugador${ids.length > 1 ? 'es' : ''}` + (falta.length ? `. Sin encontrar: ${falta.join(', ')}` : ''));
+    }
     if (e.target.dataset.plOtro != null && e.target.value) { w.extra.push(e.target.value); return pintar(); }
     if (e.target.dataset.convOtro != null && e.target.value) { w.conv.jugadores.push(e.target.value); contarConv(); return pintar(); }
     if (e.target.dataset.selk != null) { sel.tipo = e.target.value; $('#sel-res').innerHTML = htmlResultadosSel(sel); }
@@ -1624,7 +1643,9 @@ function htmlEvento(w, esNuevo, sel) {
       <div class="campo"><span>Resultado</span><div class="marcador-in">
         <input data-e="golesFavor" type="number" min="0" max="99" value="${esc(w.golesFavor)}" aria-label="Goles a favor"><b>–</b>
         <input data-e="golesContra" type="number" min="0" max="99" value="${esc(w.golesContra)}" aria-label="Goles en contra"></div></div>
-      <div class="campo"><span>Minutos jugados</span><div id="pp-min">${htmlMinutosEd(w)}</div></div>
+      <div class="campo"><div class="pp-cab"><span>Minutos jugados</span>
+        <label class="btn peq" title="Lee los minutos de cada jugador de un PDF (acta, informe de minutos…)">Cargar PDF de minutos<input type="file" accept="application/pdf,.pdf" data-min-pdf hidden></label></div>
+        <div id="pp-min">${htmlMinutosEd(w)}</div></div>
       <div class="fila"><button type="button" class="btn" data-acc="analisis">▶ ${w.analisisId ? 'Abrir análisis de vídeo' : 'Crear análisis de vídeo'}</button></div>`;
   } else if (w.tipo === 'entrenamiento') {
     cuerpo = htmlSesionEd(w, sel);
