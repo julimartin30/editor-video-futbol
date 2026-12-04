@@ -1,18 +1,18 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.15';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.15';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.15';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.15';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.16';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.16';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.16';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.16';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.15';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.15';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.15';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.15';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-04.15';
+} from './ui.js?v=2026-12-04.16';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.16';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.16';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.16';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-04.16';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -76,7 +76,9 @@ function tituloEv(ev) {
   if (ev.tipo === 'entrenamiento') return ev.titulo || ev.objGeneral || 'Entrenamiento';
   return ev.titulo || 'Pliegues';
 }
-const resultado = (ev) => (ev.golesFavor !== '' && ev.golesFavor != null && ev.golesContra !== '' && ev.golesContra != null ? `${ev.golesFavor}-${ev.golesContra}` : '');
+// Resultado como se lee en el marcador: goles del local - goles del visitante
+const resultado = (ev) => (ev.golesFavor !== '' && ev.golesFavor != null && ev.golesContra !== '' && ev.golesContra != null
+  ? (ev.condicion === 'visitante' ? `${ev.golesContra}-${ev.golesFavor}` : `${ev.golesFavor}-${ev.golesContra}`) : '');
 const minutosSesion = (ev) => (ev.ejercicios || []).reduce((a, it) => a + (+it.duracion || 0), 0);
 const usosEjercicio = (id) => eventos.filter((ev) => ev.tipo === 'entrenamiento' && ev.ejercicios?.some((it) => it.ejercicioId === id));
 
@@ -1306,6 +1308,7 @@ function abrirEvento(ev, est = {}) {
         w.conv.citacion = citacionPorDefecto(w);
         const ci = box.querySelector('[data-c=citacion]'); if (ci) ci.value = w.conv.citacion;
       }
+      if (k === 'rival') { const n = box.querySelector('[data-e=golesContra] + small'); if (n) n.textContent = t.value || 'Rival'; }
       if (['jornada', 'competicion'].includes(k)) box.querySelector('[data-c=titulo]')?.setAttribute('placeholder', tituloConvDefecto(w));
     } else if (t.dataset.c) {
       w.conv[t.dataset.c] = t.value;
@@ -1381,6 +1384,7 @@ function abrirEvento(ev, est = {}) {
       // Local ↔ visitante: el campo habitual entra o sale del lugar (si no se ha escrito otro)
       const antes = lugarPorDefecto(w);
       w.condicion = b.dataset.cond;
+      const mc = box.querySelector('#marcador-in'); if (mc) mc.innerHTML = htmlMarcador(w);
       if (!w.lugar || w.lugar === antes) {
         w.lugar = lugarPorDefecto(w);
         const li = box.querySelector('[data-e=lugar]'); if (li) li.value = w.lugar;
@@ -1650,6 +1654,13 @@ function textoPliegues(w) {
   return L.join('\n');
 }
 
+/** Marcador: primero los goles del local y después los del visitante (se guardan como a favor / en contra). */
+function htmlMarcador(w) {
+  const casilla = (k, nombre) => `<label class="mc-eq"><input data-e="${k}" type="number" min="0" max="99" value="${esc(w[k])}" aria-label="Goles de ${esc(nombre)}"><small>${esc(nombre)}</small></label>`;
+  const nos = casilla('golesFavor', E.nombre), ellos = casilla('golesContra', w.rival || 'Rival');
+  return w.condicion === 'visitante' ? `${ellos}<b>–</b>${nos}` : `${nos}<b>–</b>${ellos}`;
+}
+
 /** Postpartido: minutos jugados por cada convocado. */
 function htmlMinutosEd(w) {
   const l = convocados(w);
@@ -1682,9 +1693,7 @@ function htmlEvento(w, esNuevo, sel) {
       </div>
       ${htmlConvEd(w, sel)}
       <h4 class="sec-t sec-barra">Postpartido</h4>
-      <div class="campo"><span>Resultado</span><div class="marcador-in">
-        <input data-e="golesFavor" type="number" min="0" max="99" value="${esc(w.golesFavor)}" aria-label="Goles a favor"><b>–</b>
-        <input data-e="golesContra" type="number" min="0" max="99" value="${esc(w.golesContra)}" aria-label="Goles en contra"></div></div>
+      <div class="campo"><span>Resultado <small class="muted">(local – visitante)</small></span><div class="marcador-in" id="marcador-in">${htmlMarcador(w)}</div></div>
       <div class="campo"><div class="pp-cab"><span>Minutos jugados</span>
         <label class="btn peq" title="Lee los minutos de cada jugador de un PDF (acta, informe de minutos…)">Cargar PDF de minutos<input type="file" accept="application/pdf,.pdf" data-min-pdf hidden></label></div>
         <div id="pp-min">${htmlMinutosEd(w)}</div></div>
