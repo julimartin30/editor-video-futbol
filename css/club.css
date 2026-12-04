@@ -646,3 +646,21 @@ a.btn { text-decoration: none; }
 .riv-vacio { padding: 12px; border: 1.5px dashed var(--raya); border-radius: 8px; font: 500 14.5px var(--estrecha); color: var(--pintura-3); }
 .riv .campo { margin: 4px 0 8px; }
 @media (max-width: 900px) { .sem-rivales { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
+
+/* Listas de la semana (contenidos tácticos, feedback y próximo rival): un punto por línea */
+.lista-ed { list-style: none; margin: 4px 0 6px; padding: 0; display: grid; gap: 2px; }
+.lista-ed li { position: relative; display: flex; align-items: flex-start; gap: 4px; padding-left: 20px; border-radius: 6px; }
+.lista-ed li::before { content: ''; position: absolute; left: 6px; top: 14px; width: 7px; height: 7px; border-radius: 2px; background: var(--pintura); }
+.riv-prox .lista-ed li::before { background: var(--marcador); }
+.lista-ed textarea {
+  flex: 1; min-width: 0; min-height: 34px; padding: 6px 6px 5px; resize: none; overflow: hidden; display: block; border: 1.5px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--pintura); font: 500 15.5px/1.3 var(--texto);
+}
+.lista-ed textarea:hover { border-color: var(--raya); }
+.lista-ed textarea:focus { outline: none; border-color: var(--pintura); background: var(--pista); }
+.li-quitar { flex: none; width: 28px; height: 28px; margin-top: 3px; border: 0; border-radius: 50%; background: none; color: var(--pintura-3); font-size: 18px; line-height: 1; cursor: pointer; opacity: 0; }
+.lista-ed li:hover .li-quitar, .lista-ed li:focus-within .li-quitar { opacity: 1; }
+.li-quitar:hover { background: var(--pista-alta); color: var(--pintura); }
+@media (hover: none) { .li-quitar { opacity: .7; } }
+.li-mas { justify-self: start; margin: 0 0 4px 20px; }
+.campo > .li-mas { width: max-content; }

@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.3';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.3';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.3';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.3';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.5';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.5';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.5';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.5';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.3';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.3';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.3';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.3';
+} from './ui.js?v=2026-12-04.5';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.5';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.5';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.5';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -278,6 +278,7 @@ function pintarVista() {
   $('#btn-mas').hidden = !['calendario', 'semanas'].includes(vista);
   if (enAnalisis) return mostrarAnalisis(E, { guardarEquipo, alCerrar: () => pintarVista(), jugadoresEntidad });
   vistaEl.innerHTML = { calendario: htmlCalendario, plantilla: htmlPlantilla, semanas: htmlSemana, ejercicios: htmlEjercicios }[vista]();
+  vistaEl.querySelectorAll('[data-li]').forEach(ajustarAlto);
   vistaEl.dataset.vista = vista;
 }
 
@@ -313,7 +314,7 @@ function htmlCalendario() {
       <div class="cal-dsem cal-esq"></div>
       ${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<div class="cal-dsem">${d}</div>`).join('')}
       ${lunes.map((l) => `
-        <button type="button" class="cal-semana${semanas.get(l)?.objetivo ? ' con-info' : ''}" data-semana="${l}" title="Ver la semana ${semanaIso(l)}">S${semanaIso(l)}</button>
+        <button type="button" class="cal-semana${semanaConInfo(semanas.get(l)) ? ' con-info' : ''}" data-semana="${l}" title="Ver la semana ${semanaIso(l)}">S${semanaIso(l)}</button>
         ${[0, 1, 2, 3, 4, 5, 6].map((i) => {
           const f = sumarDias(l, i);
           return `<div class="cal-dia${f < primero || f > ultimo ? ' fuera' : ''}${f === h ? ' hoy' : ''}" data-fecha="${f}">
@@ -583,14 +584,26 @@ function abrirJugador(j) {
 // Semanas
 // ---------------------------------------------------------------------------
 function semana(l) {
-  return semanas.get(l) || { id: `${E.id}_${l}`, equipoId: E.id, lunes: l, objetivo: '', otros: '', carga: '', tactico: '', fisico: '', notas: '', feedback: '', rivalNotas: '' };
+  return semanas.get(l) || { id: `${E.id}_${l}`, equipoId: E.id, lunes: l, tactico: '', feedback: '', rivalNotas: '' };
+}
+// Apartados de la semana que se escriben como listas (un punto por línea).
+const CAMPOS_SEM = ['tactico', 'feedback', 'rivalNotas'];
+const puntos = (txt) => String(txt || '').split('\n').map((x) => x.replace(/^\s*(?:[-–•·*]|\d+[.)])\s*/, '').trim()).filter(Boolean);
+const semanaConInfo = (x) => !!x && CAMPOS_SEM.some((k) => puntos(x[k]).length);
+
+/** Lista editable: cada punto es una línea; Intro añade otro y borrar en uno vacío lo quita. */
+function htmlLista(campo, texto, ejemplo) {
+  const ps = puntos(texto);
+  const filas = (ps.length ? ps : ['']).map((p, i) => `<li><textarea data-li rows="1" aria-label="Punto ${i + 1}"${!ps.length ? ` placeholder="${esc(ejemplo)}"` : ''}>${esc(p)}</textarea><button type="button" class="li-quitar" data-li-quitar title="Quitar este punto" aria-label="Quitar este punto">×</button></li>`).join('');
+  return `<ul class="lista-ed" data-lista="${campo}">${filas}</ul>
+    <button type="button" class="btn peq li-mas" data-li-mas="${campo}">＋ Añadir punto</button>`;
 }
 
 function htmlSemana() {
   const l = semanaVista;
   const s = semana(l);
   const h = hoy();
-  const conInfo = [...semanas.values()].filter((x) => ['objetivo', 'otros', 'tactico', 'fisico', 'notas', 'feedback', 'rivalNotas'].some((k) => x[k])).sort((a, b) => a.lunes.localeCompare(b.lunes));
+  const conInfo = [...semanas.values()].filter(semanaConInfo).sort((a, b) => a.lunes.localeCompare(b.lunes));
   return `
     <header class="vista-cab">
       <h1>Semana ${semanaIso(l)}</h1>
@@ -602,17 +615,12 @@ function htmlSemana() {
       </div>
       <span class="espacio"></span>
       ${conInfo.length ? `<select data-sem-ir aria-label="Ir a una semana"><option value="">Semanas planificadas…</option>
-        ${conInfo.map((x) => `<option value="${x.lunes}" ${x.lunes === l ? 'selected' : ''}>S${semanaIso(x.lunes)} · ${fechaCorta(x.lunes)}${x.objetivo ? ' · ' + esc(x.objetivo.slice(0, 40)) : ''}</option>`).join('')}</select>` : ''}
+        ${conInfo.map((x) => `<option value="${x.lunes}" ${x.lunes === l ? 'selected' : ''}>S${semanaIso(x.lunes)} · ${fechaCorta(x.lunes)}${puntos(x.tactico)[0] ? ' · ' + esc(puntos(x.tactico)[0].slice(0, 40)) : ''}</option>`).join('')}</select>` : ''}
     </header>
     ${htmlRivales(l, s)}
     <div class="semana">
       <section class="sem-info">
-        <label class="campo"><span>Objetivo</span><input data-s="objetivo" value="${esc(s.objetivo)}" maxlength="160"></label>
-        <label class="campo"><span>Otros objetivos</span><textarea data-s="otros" rows="3" placeholder="Objetivos individuales, de grupo, de grupo de porteros…">${esc(s.otros || '')}</textarea></label>
-        <div class="campo"><span>Carga</span><div class="seg">${['Baja', 'Media', 'Alta'].map((c) => `<button type="button" class="${s.carga === c ? 'on' : ''}" data-carga="${c}">${c}</button>`).join('')}</div></div>
-        <label class="campo"><span>Contenidos tácticos</span><textarea data-s="tactico" rows="4">${esc(s.tactico)}</textarea></label>
-        <label class="campo"><span>Contenidos físicos</span><textarea data-s="fisico" rows="3">${esc(s.fisico)}</textarea></label>
-        <label class="campo"><span>Observaciones</span><textarea data-s="notas" rows="3">${esc(s.notas)}</textarea></label>
+        <div class="campo"><span>Contenidos tácticos</span>${htmlLista('tactico', s.tactico, 'Ataque 3-1: rotaciones y apoyos')}</div>
       </section>
       <section class="sem-dias">
         ${[0, 1, 2, 3, 4, 5, 6].map((i) => {
@@ -654,12 +662,12 @@ function htmlRivales(l, s) {
     <section class="riv riv-ult">
       <h3 class="riv-t">Última jornada</h3>
       ${tarjeta(ult, 'ult')}
-      <label class="campo"><span>Feedback de competición para la semana</span><textarea data-s="feedback" rows="3" placeholder="Qué funcionó, qué corregir esta semana…">${esc(s.feedback || '')}</textarea></label>
+      <div class="campo"><span>Feedback de competición para la semana</span>${htmlLista('feedback', s.feedback, 'Qué funcionó o qué corregir esta semana')}</div>
     </section>
     <section class="riv riv-prox">
       <h3 class="riv-t">Próximo rival</h3>
       ${tarjeta(prox, 'prox')}
-      <label class="campo"><span>Anotaciones sobre el próximo rival</span><textarea data-s="rivalNotas" rows="3" placeholder="Sistema, jugadores clave, ABP, portero…">${esc(s.rivalNotas || '')}</textarea></label>
+      <div class="campo"><span>Anotaciones sobre el próximo rival</span>${htmlLista('rivalNotas', s.rivalNotas, 'Sistema, jugadores clave, ABP, portero…')}</div>
     </section>
   </div>`;
 }
@@ -1491,13 +1499,8 @@ vistaEl.addEventListener('click', (e) => {
   }
   if (b.dataset.ev) return abrirEvento(eventos.find((x) => x.id === b.dataset.ev));
   if (b.dataset.nuevoEv) return elegirTipo(b.dataset.nuevoEv);
-  if (b.dataset.carga) {
-    const s = semana(semanaVista);
-    s.carga = s.carga === b.dataset.carga ? '' : b.dataset.carga;
-    guardarSemana(s);
-    b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.carga === s.carga));
-    return;
-  }
+  if (b.dataset.liMas) { const ul = vistaEl.querySelector(`[data-lista="${b.dataset.liMas}"]`); return nuevoPunto(ul, null); }
+  if (b.hasAttribute('data-li-quitar')) { const li = b.closest('li'), ul = li.parentElement; if (ul.children.length > 1) li.remove(); else li.querySelector('[data-li]').value = ''; return guardarLista(ul); }
   if (b.dataset.jug) return abrirJugador(E.jugadores.find((j) => j.id === b.dataset.jug));
   if (b.dataset.acc === 'nuevo-jug') return abrirJugador(null);
   if (b.dataset.ej) return abrirEjercicio(ejercicios.find((x) => x.id === b.dataset.ej));
@@ -1522,6 +1525,62 @@ vistaEl.addEventListener('input', (e) => {
   const t = e.target;
   if (t.dataset.fej === 'texto') { filtroEj.texto = t.value; $('#ej-res').innerHTML = htmlListaEj(); return; }
   if (t.dataset.s) { const s = semana(semanaVista); s[t.dataset.s] = t.value; guardarSemana(s); }
+  if (t.hasAttribute('data-li')) { ajustarAlto(t); guardarLista(t.closest('[data-lista]')); }
+});
+// Listas de la semana: Intro crea un punto debajo; borrar en un punto vacío lo quita.
+// Cada punto crece en alto con su texto (los puntos largos se leen enteros).
+function ajustarAlto(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+function guardarLista(ul) {
+  const s = semana(semanaVista);
+  s[ul.dataset.lista] = [...ul.querySelectorAll('[data-li]')].map((i) => i.value.trim()).filter(Boolean).join('\n');
+  guardarSemana(s);
+}
+function nuevoPunto(ul, trasLi, valor = '') {
+  const li = document.createElement('li');
+  li.innerHTML = `<textarea data-li rows="1" aria-label="Punto"></textarea><button type="button" class="li-quitar" data-li-quitar title="Quitar este punto" aria-label="Quitar este punto">×</button>`;
+  li.querySelector('textarea').value = valor;
+  if (trasLi) trasLi.after(li); else ul.append(li);
+  ul.querySelectorAll('[data-li]').forEach((x) => x.removeAttribute('placeholder'));
+  ajustarAlto(li.querySelector('textarea'));
+  li.querySelector('textarea').focus();
+  return li;
+}
+vistaEl.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (!t.hasAttribute?.('data-li') || e.isComposing) return;
+  const li = t.closest('li'), ul = li.parentElement;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const resto = t.value.slice(t.selectionEnd);
+    t.value = t.value.slice(0, t.selectionStart);
+    const n = nuevoPunto(ul, li, resto.trim());
+    n.querySelector('[data-li]').setSelectionRange(0, 0);
+    guardarLista(ul);
+  } else if (e.key === 'Backspace' && !t.value && ul.children.length > 1) {
+    e.preventDefault();
+    const prev = li.previousElementSibling || li.nextElementSibling;
+    li.remove();
+    const pi = prev.querySelector('[data-li]'); pi.focus(); pi.setSelectionRange(pi.value.length, pi.value.length);
+    guardarLista(ul);
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const enBorde = e.key === 'ArrowDown' ? t.selectionStart === t.value.length : t.selectionStart === 0;
+    const otro = enBorde && (e.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling)?.querySelector('[data-li]');
+    if (otro) { e.preventDefault(); otro.focus(); }
+  }
+});
+// Pegar varias líneas: un punto por línea.
+vistaEl.addEventListener('paste', (e) => {
+  const t = e.target;
+  if (!t.hasAttribute?.('data-li')) return;
+  const ls = puntos(e.clipboardData.getData('text'));
+  if (ls.length < 2) return;
+  e.preventDefault();
+  const li = t.closest('li'), ul = li.parentElement;
+  t.value = (t.value.slice(0, t.selectionStart) + ls[0]).trim();
+  ajustarAlto(t);
+  let ult = li;
+  for (const x of ls.slice(1)) ult = nuevoPunto(ul, ult, x);
+  guardarLista(ul);
 });
 vistaEl.addEventListener('change', (e) => {
   if (e.target.matches('[data-sem-ir]') && e.target.value) { semanaVista = e.target.value; pintarVista(); }
