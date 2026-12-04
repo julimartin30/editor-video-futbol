@@ -12,8 +12,8 @@
 //
 // Compartir un equipo = dejar su clave, cifrada para el otro entrenador, en su
 // buzón. Al quitar a alguien, el equipo cambia de clave.
-import * as C from './cripto.js?v=2026-12-04.13';
-import * as G from './github.js?v=2026-12-04.13';
+import * as C from './cripto.js?v=2026-12-04.14';
+import * as G from './github.js?v=2026-12-04.14';
 
 const RUTA_CLUB = 'club.json';
 const TABLAS = ['eventos', 'ejercicios', 'semanas', 'proyectos'];
@@ -331,7 +331,12 @@ function encolar(id, cambio) {
 
 /** Guardar en una tabla de equipo (eventos, ejercicios, semanas, proyectos). */
 export function poner(tabla, obj) {
-  if (tabla === 'equipos') return equipos.has(obj.id) ? encolar(obj.id, { t: 'equipo', v: copia(obj) }) : crearEquipo(obj);
+  if (tabla === 'equipos') {
+    if (equipos.has(obj.id)) return encolar(obj.id, { t: 'equipo', v: copia(obj) });
+    // Si ya se está creando (doble pulsación), se espera a esa misma creación
+    if (!creando.has(obj.id)) creando.set(obj.id, crearEquipo(obj).finally(() => creando.delete(obj.id)));
+    return creando.get(obj.id);
+  }
   return encolar(obj.equipoId, { t: tabla, o: 'poner', v: copia(obj) });
 }
 export function quitar(tabla, id) {
@@ -340,6 +345,7 @@ export function quitar(tabla, id) {
   return eq ? encolar(eq, { t: tabla, o: 'quitar', v: id }) : Promise.resolve();
 }
 
+const creando = new Map();
 async function crearEquipo(obj) {
   const dek = C.aleatorio(32);
   const yo = { usuario: sesion.usuario, nombre: perfil().nombre };

@@ -1,18 +1,18 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.13';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.13';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.13';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.13';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.14';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.14';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.14';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.14';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.13';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.13';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.13';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.13';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-04.13';
+} from './ui.js?v=2026-12-04.14';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.14';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.14';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.14';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-04.14';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -170,6 +170,20 @@ $('#lista-equipos').addEventListener('click', (e) => {
   if (e.target.closest('[data-acc=nuevo-equipo]')) abrirEquipo(null);
 });
 
+/** Marca un formulario como «guardando» (botón principal desactivado). Devuelve false si ya lo estaba. */
+function ocupado(f, texto) {
+  if (f.dataset.ocupado) return false;
+  f.dataset.ocupado = '1';
+  const b = f.querySelector('.btn.prim');
+  if (b) { b.dataset.texto = b.textContent; b.disabled = true; b.textContent = texto; }
+  return true;
+}
+function libre(f) {
+  delete f.dataset.ocupado;
+  const b = f.querySelector('.btn.prim');
+  if (b) { b.disabled = false; b.textContent = b.dataset.texto || b.textContent; }
+}
+
 function abrirEquipo(eq) {
   const w = eq ? { ...eq } : { id: uid(), nombre: '', categoria: '', temporada: temporadaActual(), color: COLORES_EQ[equipos.length % COLORES_EQ.length], jugadores: [], creado: Date.now() };
   const caja = abrirModal(`
@@ -233,6 +247,15 @@ function abrirEquipo(eq) {
   });
   f.onsubmit = async (e) => {
     e.preventDefault();
+    // Con usuario, guardar en la nube tarda unos segundos: se bloquea el botón para no crear el equipo dos veces
+    if (!ocupado(f, eq ? 'Guardando…' : 'Creando equipo…')) return;
+    try { await guardarEq(); } catch (err) {
+      console.warn(err);
+      aviso('No se ha podido guardar el equipo: ' + (err.message || err), '#c00000');
+      libre(f);
+    }
+  };
+  const guardarEq = async () => {
     const d = new FormData(f);
     w.nombre = d.get('nombre').trim() || 'Equipo';
     w.categoria = d.get('categoria').trim();
@@ -247,10 +270,10 @@ function abrirEquipo(eq) {
       } else w.escudo = nuevoLogo;
     }
     w.color = d.get('color') || d.get('color-libre');
-    Object.assign(eq || w, w);
-    const obj = eq || w;
-    if (!eq) equipos.push(obj);
+    const obj = eq ? { ...eq, ...w } : w;
     await almacen.poner('equipos', obj);
+    if (eq) Object.assign(eq, obj);
+    else if (!equipos.some((x) => x.id === obj.id)) equipos.push(obj);
     cerrarModal();
     if (!eq) ir(obj.id);
     else if (E?.id === eq.id) pintarVista();
@@ -313,7 +336,7 @@ function htmlCalendario() {
       </div>
       <span class="espacio"></span>
       <button type="button" class="btn" data-importar-cal>Importar calendario</button>
-      <button type="button" class="btn" data-pdf="mes" title="Exportar el mes a PDF">PDF</button>
+      <button type="button" class="btn" data-exportar="mes" title="Exportar el mes a PDF">PDF</button>
       <div class="leyenda">${Object.values(TIPOS_EV).map((t) => `<span style="--c:${t.color}">${t.nombre}</span>`).join('')}</div>
     </header>
     <div class="cal" style="--filas:${lunes.length}">
@@ -641,7 +664,7 @@ function htmlSemana() {
         <button type="button" class="btn icono" data-semnav="1" title="Semana siguiente">›</button>
       </div>
       <span class="espacio"></span>
-      <button type="button" class="btn" data-pdf="semana" title="Exportar la semana a PDF">PDF</button>
+      <button type="button" class="btn" data-exportar="semana" title="Exportar la semana a PDF">PDF</button>
       ${conInfo.length ? `<select data-sem-ir aria-label="Ir a una semana"><option value="">Semanas planificadas…</option>
         ${conInfo.map((x) => `<option value="${x.lunes}" ${x.lunes === l ? 'selected' : ''}>S${semanaIso(x.lunes)} · ${fechaCorta(x.lunes)}${puntos(x.tactico)[0] ? ' · ' + esc(puntos(x.tactico)[0].slice(0, 40)) : ''}</option>`).join('')}</select>` : ''}
     </header>
@@ -853,10 +876,13 @@ function abrirEjercicio(ej, { alGuardar, alCancelar, tipo } = {}) {
   });
   f.onsubmit = async (e) => {
     e.preventDefault();
+    if (!ocupado(f, 'Guardando…')) return;
     leer();
-    if (nuevo) ejercicios.push(w); else Object.assign(ej, w);
-    const obj = nuevo ? w : ej;
-    await almacen.poner('ejercicios', obj);
+    const obj = nuevo ? w : { ...ej, ...w };
+    try { await almacen.poner('ejercicios', obj); } catch (err) {
+      console.warn(err); aviso('No se ha podido guardar el ejercicio', '#c00000'); return libre(f);
+    }
+    if (nuevo) { if (!ejercicios.includes(w)) ejercicios.push(w); } else Object.assign(ej, w);
     guardado = true;
     cerrarModal();
     if (alGuardar) alGuardar(obj); else pintarVista();
@@ -1764,7 +1790,7 @@ vistaEl.addEventListener('click', (e) => {
   const b = t.closest('button, [data-fecha]');
   if (!b) return;
   if (b.hasAttribute('data-importar-cal')) return abrirImportarCal();
-  if (b.dataset.pdf) return abrirPlanPdf(b.dataset.pdf);
+  if (b.dataset.exportar) return abrirPlanPdf(b.dataset.exportar);
   if (b.dataset.cal) {
     if (b.dataset.cal === 'hoy') mes = { y: new Date().getFullYear(), m: new Date().getMonth() };
     else { const d = new Date(mes.y, mes.m + +b.dataset.cal, 1); mes = { y: d.getFullYear(), m: d.getMonth() }; }
