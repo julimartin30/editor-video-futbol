@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.7';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.7';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.7';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.7';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.8';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.8';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.8';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.8';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.7';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.7';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.7';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.7';
+} from './ui.js?v=2026-12-04.8';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.8';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.8';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.8';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -636,7 +636,7 @@ function htmlSemana() {
             <h4><span>${DIAS[i]}</span> <em>${deIso(f).getDate()}</em></h4>
             <div class="sem-evs">${evs.map((ev) => `<button type="button" class="sem-ev" data-ev="${ev.id}" style="--c:${TIPOS_EV[ev.tipo].color}">
               <span class="se-cab">${ev.hora ? `<b>${esc(ev.hora)}</b>` : ''}<span>${esc(tituloEv(ev))}</span>${ev.tipo === 'partido' && resultado(ev) ? `<em>${resultado(ev)}</em>` : ''}${ev.tipo === 'entrenamiento' && ev.ejercicios?.length ? `<em>${minutosSesion(ev)}′</em>` : ''}</span>
-              ${ev.tipo === 'entrenamiento' && ev.ejercicios?.length ? `<ol class="se-ejs">${ev.ejercicios.map((it) => { const ej = ejercicio(it.ejercicioId); return `<li style="--t:${colorTipo(ej.tipo)}"><span>${esc(ej.nombre)}</span><small>${+it.duracion || 0}′</small></li>`; }).join('')}</ol>` : ''}
+              ${ev.tipo === 'entrenamiento' && sinCalentamiento(ev).length ? `<ol class="se-ejs">${sinCalentamiento(ev).map((it) => { const ej = ejercicio(it.ejercicioId); return `<li style="--t:${colorTipo(ej.tipo)}"><span>${esc(ej.nombre)}</span><small>${+it.duracion || 0}′</small></li>`; }).join('')}</ol>` : ''}
             </button>`).join('')}</div>
             <button type="button" class="btn icono peq" data-nuevo-ev="${f}" title="Añadir evento">＋</button>
           </div>`;
@@ -691,6 +691,8 @@ function guardarSemana(s) {
 // Ejercicios
 // ---------------------------------------------------------------------------
 const FASES = ['Calentamiento', 'Parte principal', 'Vuelta a la calma'];
+// En la planificación semanal no se listan los ejercicios de calentamiento
+const sinCalentamiento = (ev) => (ev.ejercicios || []).filter((it) => it.fase !== FASES[0]);
 const faseDe = (ej) => (ej.tipo === 'Calentamiento' || ej.tipo === 'Vuelta a la calma' ? ej.tipo : 'Parte principal');
 
 // Ejercicios guardados con el formato anterior: jugadores → estructura, espacio → dimensiones.
@@ -974,7 +976,7 @@ function htmlSemanaPdf() {
       <div class="ps-evs">${evs.map((ev) => `<div class="ps-ev" style="--c:${TIPOS_EV[ev.tipo].color}">
         <div class="ps-ev-cab">${ev.hora ? `<b>${esc(horaCorta(ev.hora))}</b>` : ''}${tituloEv(ev) !== TIPOS_EV[ev.tipo].nombre ? `<span class="ps-tipo">${TIPOS_EV[ev.tipo].nombre}</span>` : ''}<strong>${esc(tituloEv(ev))}</strong>${ev.tipo === 'partido' && resultado(ev) ? `<em>${resultado(ev)}</em>` : ''}${ev.tipo === 'entrenamiento' && minutosSesion(ev) ? `<em>${minutosSesion(ev)}′</em>` : ''}</div>
         ${ev.lugar ? `<div class="ps-lugar">${esc(ev.lugar)}</div>` : ''}
-        ${ev.tipo === 'entrenamiento' && ev.ejercicios?.length ? `<ol class="ps-ejs">${ev.ejercicios.map((it) => { const ej = ejercicio(it.ejercicioId); return `<li style="--t:${colorTipo(ej.tipo)}"><span>${esc(ej.nombre)}</span><small>${+it.duracion || 0}′</small></li>`; }).join('')}</ol>` : ''}
+        ${ev.tipo === 'entrenamiento' && sinCalentamiento(ev).length ? `<ol class="ps-ejs">${sinCalentamiento(ev).map((it) => { const ej = ejercicio(it.ejercicioId); return `<li style="--t:${colorTipo(ej.tipo)}"><span>${esc(ej.nombre)}</span><small>${+it.duracion || 0}′</small></li>`; }).join('')}</ol>` : ''}
       </div>`).join('') || '<span class="pl-nada">—</span>'}</div>
     </div>`;
   }).join('');
