@@ -664,3 +664,34 @@ a.btn { text-decoration: none; }
 @media (hover: none) { .li-quitar { opacity: .7; } }
 .li-mas { justify-self: start; margin: 0 0 4px 20px; }
 .campo > .li-mas { width: max-content; }
+
+/* Pliegues: jugadores, citaciones y convocatoria */
+.pl-cab { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; }
+.pl-cab h4 { display: flex; align-items: center; gap: 8px; margin: 0; font: 700 18px var(--estrecha); }
+.pl-reparto { margin: 4px 0 8px; border: 1.5px solid var(--raya); border-radius: 8px; background: var(--pista-media); }
+.pl-reparto summary { padding: 8px 12px; cursor: pointer; font: 600 15px var(--estrecha); }
+.pl-reparto-c { display: flex; flex-wrap: wrap; align-items: end; gap: 0 12px; padding: 0 12px 10px; }
+.pl-reparto-c .campo { margin: 4px 0; width: 150px; }
+.pl-reparto-c .btn { margin-bottom: 4px; }
+.medidas input[type=time] { max-width: 120px; }
+.medidas td:last-child { width: 36px; text-align: right; }
+.pl-eq { margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: var(--pista-alta); font: 700 11.5px var(--estrecha); color: var(--pintura-2); }
+.pl-eq.mano { background: none; border: 1px dashed var(--raya-viva); font-weight: 600; }
+.pl-ayuda { margin: 0 0 6px; font-size: 14px; }
+.pl-anadir { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.pl-mano { display: flex; gap: 6px; }
+.pl-mano input { flex: 1; min-width: 0; }
+@media (max-width: 640px) {
+  .pl-cab { flex-wrap: wrap; }
+  .pl-anadir { grid-template-columns: minmax(0, 1fr); }
+  /* Cada jugador, una tarjeta: nombre arriba; citación, peso y pliegues debajo */
+  .pl-tabla, .pl-tabla tbody { display: block; }
+  .pl-tabla tr:first-child { display: none; }
+  .pl-tabla tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 32px; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--raya); }
+  .pl-tabla td { display: block; padding: 0; border: 0; }
+  .pl-tabla td:first-child { grid-column: 1 / -1; }
+  .pl-tabla td[data-l]::before { content: attr(data-l); display: block; margin-bottom: 2px; font: 600 12px var(--estrecha); color: var(--pintura-3); }
+  .pl-tabla td:last-child { align-self: end; width: auto; }
+  .pl-tabla input, .pl-tabla input[type=time] { width: 100%; max-width: none; }
+  .pl-reparto-c .campo { width: calc(50% - 6px); }
+}

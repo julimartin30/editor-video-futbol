@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.5';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.5';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.5';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.5';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.6';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.6';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.6';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.6';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.5';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.5';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.5';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.5';
+} from './ui.js?v=2026-12-04.6';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.6';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.6';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.6';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -111,6 +111,9 @@ async function cargarEquipo(eq) {
   eventos = evs.filter((x) => x.equipoId === eq.id);
   ejercicios = ejs.filter((x) => x.equipoId === eq.id).map(completarEjercicio);
   semanas = new Map(sems.filter((x) => x.equipoId === eq.id).map((x) => [x.lunes, x]));
+  // Pliegues de los otros equipos de la entidad: un jugador medido allí también tiene esa medición en su ficha.
+  plieguesEntidad = (await Promise.all(equiposEntidad().map((o) => almacen.todos('eventos', o.id).catch(() => []))))
+    .flat().filter((ev) => ev.tipo === 'pliegues' && ev.equipoId !== eq.id);
   mes = { y: ahora.getFullYear(), m: ahora.getMonth() };
   semanaVista = lunesDe(hoy());
 }
@@ -354,8 +357,9 @@ const enMovil = () => matchMedia('(max-width: 640px)').matches;
 // ---------------------------------------------------------------------------
 // Plantilla
 // ---------------------------------------------------------------------------
+let plieguesEntidad = [];
 function medidas(jId) {
-  return eventos.filter((ev) => ev.tipo === 'pliegues' && ev.medidas?.[jId] && (ev.medidas[jId].peso !== '' || ev.medidas[jId].pliegues !== ''))
+  return [...eventos, ...plieguesEntidad].filter((ev) => ev.tipo === 'pliegues' && ev.medidas?.[jId] && (ev.medidas[jId].peso !== '' || ev.medidas[jId].pliegues !== ''))
     .sort((a, b) => b.fecha.localeCompare(a.fecha))
     .map((ev) => ({ fecha: ev.fecha, ...ev.medidas[jId] }));
 }
@@ -937,6 +941,7 @@ function elegirTipo(fecha) {
 const TEXTO_CONV = {
   entrenamiento: 'IMPRESCINDIBLE:\n\n- Ropa de entrenamiento.\n- Zapatillas de pista.\n- Botella de agua individual.',
   partido: '👕 Ropa de paseo, dos equipaciones de juego completas y ropa de calentamiento.\n\n💳 *DNI obligatorio*',
+  pliegues: 'IMPRESCINDIBLE:\n\n- Pantalón corto y camiseta.\n- Puntualidad a la hora de citación.',
 };
 const abrevEq = (eq) => eq.abrev || inicialesEq(eq.nombre);
 const claveEnt = (x) => (x || '').trim().toLocaleLowerCase('es');
@@ -1063,7 +1068,8 @@ function htmlConvEd(w, sel) {
 }
 
 function htmlConvTexto(w) {
-  const t = textoConvocatoria(w);
+  const pl = w.tipo === 'pliegues';
+  const t = pl ? textoPliegues(w) : textoConvocatoria(w);
   return `
     <div class="hoja-acc">
       <button type="button" class="btn" data-acc="conv-volver">← Volver</button>
@@ -1073,7 +1079,7 @@ function htmlConvTexto(w) {
       ${navigator.share ? '<button type="button" class="btn" data-acc="conv-compartir">Compartir</button>' : ''}
       <a class="btn prim" id="conv-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}">WhatsApp</a>
     </div>
-    ${w.conv.jugadores.length ? '' : '<p class="muted conv-aviso">Aún no hay jugadores convocados.</p>'}
+    ${(pl ? citadosPl(w).length : w.conv.jugadores.length) ? '' : `<p class="muted conv-aviso">${pl ? 'Aún no hay jugadores con hora de citación.' : 'Aún no hay jugadores convocados.'}</p>`}
     <textarea id="conv-txt" class="conv-txt" rows="22" spellcheck="false" aria-label="Texto de la convocatoria">${esc(t)}</textarea>`;
 }
 
@@ -1085,7 +1091,7 @@ function completarEvento(ev) {
     for (const it of ev.ejercicios) it.fase ||= faseDe(ejercicio(it.ejercicioId));
     ordenarSesion(ev);
   }
-  if (ev.tipo === 'pliegues') { ev.titulo ??= ''; ev.medidas ??= {}; }
+  if (ev.tipo === 'pliegues') { ev.titulo ??= ''; ev.medidas ??= {}; ev.extra ??= []; ev.manuales ??= []; ev.citas ??= {}; }
   completarConv(ev);
   aplicarConv(ev);
   return ev;
@@ -1118,7 +1124,10 @@ function abrirEvento(ev, est = {}) {
 
   const guardarEv = async () => {
     if (!w.fecha) { aviso('Falta la fecha', '#ef4444'); return false; }
-    if (w.tipo === 'pliegues') for (const [k, m] of Object.entries(w.medidas)) if (num(m.peso) === '' && num(m.pliegues) === '') delete w.medidas[k];
+    if (w.tipo === 'pliegues') {
+      for (const [k, m] of Object.entries(w.medidas)) if (num(m.peso) === '' && num(m.pliegues) === '') delete w.medidas[k];
+      for (const [k, h] of Object.entries(w.citas)) if (!h) delete w.citas[k];
+    }
     if (w.conv && w.tipo !== 'partido' && w.tipo !== 'entrenamiento') delete w.conv;
     if (w.tipo === 'entrenamiento') w.duracion = minutosSesion(w) || TIPOS_EV.entrenamiento.duracion;
     if (eventos.find((x) => x.id === w.id)) Object.assign(eventos.find((x) => x.id === w.id), w); else eventos.push(w);
@@ -1145,6 +1154,8 @@ function abrirEvento(ev, est = {}) {
     } else if (t.dataset.si) {
       w.ejercicios[+t.closest('[data-i]').dataset.i].duracion = num(t.value);
       actualizarTotales();
+    } else if (t.dataset.cita) {
+      w.citas[t.dataset.cita] = t.value;
     } else if (t.dataset.med) {
       const m = (w.medidas[t.dataset.jug] ||= { peso: '', pliegues: '' });
       m[t.dataset.med] = num(t.value);
@@ -1168,8 +1179,15 @@ function abrirEvento(ev, est = {}) {
     aplicarConv(w);
     const r = $('#conv-resumen'); if (r) r.innerHTML = resumenConv(w);
   };
-  box.addEventListener('toggle', (e) => { if (e.target.matches('.conv-ed')) sel.conv = e.target.open; }, true);
+  box.addEventListener('toggle', (e) => {
+    if (e.target.matches('.conv-ed')) sel.conv = e.target.open;
+    if (e.target.matches('.pl-reparto')) sel.repAbierto = e.target.open;
+  }, true);
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('[data-pl-mano]')) { e.preventDefault(); box.querySelector('[data-acc=pl-mano]').click(); }
+  });
   box.addEventListener('change', (e) => {
+    if (e.target.dataset.plOtro != null && e.target.value) { w.extra.push(e.target.value); return pintar(); }
     if (e.target.dataset.convOtro != null && e.target.value) { w.conv.jugadores.push(e.target.value); contarConv(); return pintar(); }
     if (e.target.dataset.selk != null) { sel.tipo = e.target.value; $('#sel-res').innerHTML = htmlResultadosSel(sel); }
   });
@@ -1199,6 +1217,13 @@ function abrirEvento(ev, est = {}) {
       it.classList.toggle('rec', r.includes(id)); b.setAttribute('aria-pressed', r.includes(id));
       return contarConv();
     }
+    if (b.dataset.plQuitar) {
+      const id = b.dataset.plQuitar;
+      w.extra = w.extra.filter((x) => x !== id);
+      w.manuales = w.manuales.filter((x) => x.id !== id);
+      delete w.medidas[id]; delete w.citas[id];
+      return pintar();
+    }
     if (b.dataset.cambiarTipo) {
       w.tipo = b.dataset.cambiarTipo;
       completarEvento(w);
@@ -1220,6 +1245,25 @@ function abrirEvento(ev, est = {}) {
     if (acc === 'imprimir') return imprimirHoja();
     if (acc === 'conv-texto') { e.preventDefault(); modoPrevio = modo; modo = 'conv'; caja.scrollTop = 0; return pintar(); }
     if (acc === 'conv-volver') { modo = modoPrevio; return pintar(); }
+    if (acc === 'pl-mano') {
+      const inp = box.querySelector('[data-pl-mano]'), nombre = inp.value.trim();
+      if (!nombre) return inp.focus();
+      w.manuales.push({ id: 'm_' + uid(), nombre });
+      pintar();
+      return box.querySelector('[data-pl-mano]').focus();
+    }
+    if (acc === 'pl-asignar') {
+      const v = (k) => box.querySelector(`[data-rep=${k}]`).value;
+      const ini = aMin(v('desde')), cada = Math.max(1, +v('cada') || 10), turno = Math.max(1, +v('turno') || 1);
+      if (ini == null) { aviso('Pon la hora de la primera citación', '#ef4444'); return box.querySelector('[data-rep=desde]').focus(); }
+      const ps = participantesPl(w);
+      if (ps.some((x) => w.citas[x.id]) && !confirm('Algunos jugadores ya tienen hora. ¿Sustituirlas por los turnos nuevos?')) return;
+      ps.forEach((x, k) => { w.citas[x.id] = aHora(ini + Math.floor(k / turno) * cada); });
+      sel.repAbierto = true;
+      sel.rep = { desde: v('desde'), cada, turno };
+      return pintar();
+    }
+    if (acc === 'pl-sin-horas') { w.citas = {}; return pintar(); }
     if (acc === 'conv-copiar') {
       const t = $('#conv-txt').value;
       try { await navigator.clipboard.writeText(t); } catch { $('#conv-txt').select(); document.execCommand('copy'); }
@@ -1346,6 +1390,75 @@ function htmlSesionEd(w, sel) {
     <label class="campo"><span>Notas</span><textarea data-e="notas" rows="2">${esc(w.notas)}</textarea></label>`;
 }
 
+// ---------------------------------------------------------------------------
+// Pliegues: jugadores (del equipo, de otros equipos de la entidad o a mano),
+// hora de citación de cada uno y sus medidas
+// ---------------------------------------------------------------------------
+function participantesPl(w) {
+  const propios = activos().map((j) => ({ id: j.id, j }));
+  const otros = w.extra.map(jugConv).filter(Boolean).map((x) => ({ id: x.j.id, j: x.j, eq: x.eq, quitar: true }));
+  const mano = w.manuales.map((m) => ({ id: m.id, j: { id: m.id, nombre: m.nombre }, manual: true, quitar: true }));
+  return [...propios, ...otros, ...mano];
+}
+/** Jugadores con hora de citación, ordenados por hora. */
+function citadosPl(w) {
+  return participantesPl(w).filter((x) => w.citas[x.id]).sort((a, b) => w.citas[a.id].localeCompare(w.citas[b.id]));
+}
+const tituloPlDefecto = () => `Pliegues ${E.nombre}`;
+
+function htmlPlieguesEd(w, sel = {}) {
+  const rp = sel.rep || { desde: w.hora || '', cada: 10, turno: 2 };
+  const ps = participantesPl(w);
+  const usados = new Set(ps.map((x) => x.id));
+  const otros = equiposEntidad().map((eq) => [eq, (eq.jugadores || []).filter((j) => !j.baja && !usados.has(j.id)).sort(ordenDorsal)]).filter(([, l]) => l.length);
+  const nCit = ps.filter((x) => w.citas[x.id]).length;
+  return `
+    <div class="pl-cab">
+      <h4>Jugadores <span class="cuenta">${ps.length || ''}</span></h4>
+      <span class="espacio"></span>
+      <button type="button" class="btn peq" data-acc="conv-texto">Convocatoria para WhatsApp${nCit ? ` (${nCit})` : ''}</button>
+    </div>
+    <details class="pl-reparto" ${sel.repAbierto ? 'open' : ''}>
+      <summary>Asignar horas de citación por turnos</summary>
+      <div class="pl-reparto-c">
+        <label class="campo"><span>Primera citación</span><input type="time" data-rep="desde" value="${esc(rp.desde)}"></label>
+        <label class="campo"><span>Cada (min)</span><input type="number" data-rep="cada" value="${esc(rp.cada)}" min="1" max="120"></label>
+        <label class="campo"><span>Jugadores por turno</span><input type="number" data-rep="turno" value="${esc(rp.turno)}" min="1" max="30"></label>
+        <button type="button" class="btn" data-acc="pl-asignar">Asignar a todos</button>
+        <button type="button" class="btn" data-acc="pl-sin-horas">Quitar horas</button>
+      </div>
+    </details>
+    ${ps.length ? `<table class="tabla medidas pl-tabla"><tr><th>Jugador</th><th>Citación</th><th>Peso (kg)</th><th>Σ pliegues (mm)</th><th></th></tr>
+      ${ps.map((x) => `<tr>
+        <td><span class="med-jug">${avatarJug(x.j)}<span>${esc(x.j.nombre || 'Sin nombre')}${x.eq ? ` <small class="pl-eq">${esc(abrevEq(x.eq))}</small>` : ''}${x.manual ? ' <small class="pl-eq mano">a mano</small>' : ''}</span></span></td>
+        <td data-l="Citación"><input type="time" data-cita="${x.id}" value="${esc(w.citas[x.id] || '')}" aria-label="Hora de citación de ${esc(x.j.nombre)}"></td>
+        <td data-l="Peso (kg)"><input type="number" step="0.1" min="0" data-med="peso" data-jug="${x.id}" value="${esc(w.medidas[x.id]?.peso ?? '')}" aria-label="Peso"></td>
+        <td data-l="Σ pliegues (mm)"><input type="number" step="0.1" min="0" data-med="pliegues" data-jug="${x.id}" value="${esc(w.medidas[x.id]?.pliegues ?? '')}" aria-label="Σ pliegues"></td>
+        <td>${x.quitar ? `<button type="button" class="btn icono peq" data-pl-quitar="${x.id}" title="Quitar de los pliegues" aria-label="Quitar">✕</button>` : ''}</td></tr>`).join('')}</table>`
+      : '<div class="vacio peq">Sin jugadores</div>'}
+    <p class="muted pl-ayuda">En la convocatoria salen los jugadores que tienen hora de citación.</p>
+    <div class="pl-anadir">
+      ${otros.length ? `<label class="campo"><span>Jugador de otro equipo</span><select data-pl-otro><option value="">＋ Añadir…</option>
+        ${otros.map(([eq, l]) => `<optgroup label="${esc(eq.nombre)}">${l.map((j) => `<option value="${j.id}">${esc(j.nombre || 'Sin nombre')}</option>`).join('')}</optgroup>`).join('')}</select></label>` : ''}
+      <label class="campo"><span>Jugador a mano</span><span class="pl-mano"><input data-pl-mano maxlength="80" placeholder="Nombre y apellidos"><button type="button" class="btn" data-acc="pl-mano">Añadir</button></span></label>
+    </div>`;
+}
+
+function textoPliegues(w) {
+  const d = deIso(w.fecha), mesN = MESES[d.getMonth()];
+  const nombre = (x) => (x.j.nombre || 'Sin nombre').trim() + (x.eq ? ` (${abrevEq(x.eq)})` : '');
+  const L = [`📏 ${(w.titulo || '').trim() || tituloPlDefecto()}`, ''];
+  L.push(`🗓 ${DIAS[(d.getDay() + 6) % 7]}, ${d.getDate()} de ${mesN[0].toUpperCase() + mesN.slice(1)}`);
+  if (w.lugar) L.push(`🏟️ Lugar: ${w.lugar}`);
+  let hora = null;
+  for (const x of citadosPl(w)) {
+    if (w.citas[x.id] !== hora) { hora = w.citas[x.id]; L.push('', `⌚ ${horaCorta(hora)} h`); }
+    L.push(nombre(x));
+  }
+  L.push('', TEXTO_CONV.pliegues);
+  return L.join('\n');
+}
+
 function htmlEvento(w, esNuevo, sel) {
   const t = TIPOS_EV[w.tipo];
   const c = (k, label, extra = '', clase = '') => `<label class="campo ${clase}"><span>${label}</span><input data-e="${k}" value="${esc(w[k] ?? '')}" ${extra}></label>`;
@@ -1368,14 +1481,9 @@ function htmlEvento(w, esNuevo, sel) {
   } else if (w.tipo === 'entrenamiento') {
     cuerpo = htmlSesionEd(w, sel);
   } else {
-    const js = activos();
     cuerpo = `
       <div class="rejilla-3">${c('titulo', 'Título', 'maxlength="100" placeholder="Pliegues"', 'span-2')}${c('lugar', 'Lugar')}</div>
-      ${js.length ? `<table class="tabla medidas"><tr><th>Jugador</th><th>Peso (kg)</th><th>Σ pliegues (mm)</th></tr>
-        ${js.map((j) => `<tr><td><span class="med-jug">${avatarJug(j)}<span>${esc(j.nombre)}</span></span></td>
-          <td><input type="number" step="0.1" min="0" data-med="peso" data-jug="${j.id}" value="${esc(w.medidas[j.id]?.peso ?? '')}"></td>
-          <td><input type="number" step="0.1" min="0" data-med="pliegues" data-jug="${j.id}" value="${esc(w.medidas[j.id]?.pliegues ?? '')}"></td></tr>`).join('')}</table>`
-        : '<div class="vacio peq">Sin jugadores en la plantilla</div>'}
+      ${htmlPlieguesEd(w, sel)}
       <label class="campo"><span>Notas</span><textarea data-e="notas" rows="2">${esc(w.notas)}</textarea></label>`;
   }
   return `

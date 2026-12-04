@@ -1,7 +1,7 @@
 // Dibujos sobre el vídeo: pintado y editor.
 // Las coordenadas se guardan normalizadas (0..1) respecto a la imagen del vídeo,
 // así los dibujos encajan a cualquier tamaño de pantalla y en la exportación.
-import { conAlfa } from './util.js?v=2026-12-04.5';
+import { conAlfa } from './util.js?v=2026-12-04.6';
 
 /** Rectángulo que ocupa la imagen dentro de un contenedor w×h (object-fit: contain). */
 export function rectContenido(video, w, h) {
