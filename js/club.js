@@ -1,18 +1,18 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.12';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.12';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.12';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.12';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.13';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.13';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.13';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.13';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.12';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.12';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.12';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.12';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-04.12';
+} from './ui.js?v=2026-12-04.13';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.13';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.13';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.13';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-04.13';
 
 // ---------------------------------------------------------------------------
 // Catálogos

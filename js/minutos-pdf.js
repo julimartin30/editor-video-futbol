@@ -4,8 +4,10 @@
 // en cualquier orden: «GÓMEZ, PABLO», «P. Gómez», «Pablo Gómez García») y toma
 // el tiempo que le sigue (23:45, 0:23:45, 24', 24 min). Si hay varias columnas de
 // tiempo (1ª parte, 2ª parte, total) se queda con la mayor, que es el total.
+// Si el nombre solo coincide en parte («GÓMEZ» para «Pablo Gómez»), vale cuando el
+// dorsal de esa línea es el del jugador (sin ceros a la izquierda: 7 = 07).
 
-import { cargarPdfjs, claveNombre } from './calendario-pdf.js?v=2026-12-04.12';
+import { cargarPdfjs, claveNombre } from './calendario-pdf.js?v=2026-12-04.13';
 
 const VACIAS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'i', 'da', 'do', 'dos']);
 const tokens = (s) => claveNombre(s).split(' ').filter((t) => t && !VACIAS.has(t));
@@ -28,7 +30,7 @@ async function filasPdf(archivo) {
     deLaPag.sort((a, b) => b.y - a.y);
     for (const f of deLaPag) {
       f.trozos.sort((a, b) => a.x - b.x);
-      filas.push(f.trozos.flatMap((t) => t.s.split(/\s+/)).filter(Boolean).map((raw) => ({ raw, t: claveNombre(raw) })));
+      filas.push(f.trozos.flatMap((t) => t.s.split(/\s+/).filter(Boolean).map((raw) => ({ raw, t: claveNombre(raw), x: t.x }))));
     }
   }
   return filas;
@@ -63,6 +65,7 @@ export async function leerMinutosPdf(archivo, jugadores) {
   RE_TIEMPO.lastIndex = 0;
   const js = jugadores.map((j) => ({ ...j, tk: [...new Set(tokens(j.nombre || ''))] })).filter((j) => j.tk.length);
   const minutos = {};
+  const porFila = [];
   for (const fila of filas) {
     // Dónde aparece cada jugador en la fila y con qué seguridad
     const hallados = [];
@@ -77,13 +80,26 @@ export async function leerMinutosPdf(archivo, jugadores) {
         const ini = fila.findIndex((w) => w.t.length === 1 && w.t === n[0] && /^\p{L}\.?$/u.test(w.raw));
         if (ini >= 0) { punt += 0.5; pos = Math.min(pos, ini); }
       }
+      if (!punt) continue;
+      // Dorsal junto al nombre (antes o después), sin ceros a la izquierda: 7 = 07
+      const dorsal = parseInt(j.dorsal, 10);
+      const conDorsal = Number.isFinite(dorsal) && fila.some((w, k) => k >= pos - 3 && k <= pos + j.tk.length + 2
+        && /^(?:#|nº|n\.?º?)?0*\d{1,3}\.?$/i.test(w.raw) && parseInt(w.raw.replace(/\D/g, ''), 10) === dorsal);
+      // Nombre completo, o nombre parcial confirmado por el dorsal
       const minimo = j.tk.length === 1 ? 1 : 1.5;
-      if (punt >= minimo) hallados.push({ j, punt, pos });
+      if (punt >= minimo || conDorsal) hallados.push({ j, punt: punt + (conDorsal ? 2 : 0), pos, x: fila[pos].x, fuerte: punt >= minimo });
     }
+    porFila.push([fila, hallados]);
+  }
+  // Los aciertos parciales (nombre incompleto + dorsal) solo valen en la columna donde están los
+  // nombres completos de tu equipo: así no se cuela un rival con el mismo dorsal y apellido.
+  const xs = porFila.flatMap(([, hs]) => hs.filter((h) => h.fuerte).map((h) => h.x));
+  for (const [fila, todos] of porFila) {
+    const hallados = todos.filter((h) => h.fuerte || !xs.length || xs.some((x) => Math.abs(x - h.x) < 60));
     if (!hallados.length) continue;
     // Si dos jugadores comparten palabras (apellido), se queda el que más coincide en esa posición
     hallados.sort((a, b) => a.pos - b.pos || b.punt - a.punt);
-    const unicos = hallados.filter((h, i) => !hallados.slice(0, i).some((o) => Math.abs(o.pos - h.pos) <= 1 && o.punt >= h.punt));
+    const unicos = hallados.filter((h, i) => !hallados.some((o, k) => k !== i && Math.abs(o.pos - h.pos) <= 1 && (o.punt > h.punt || (o.punt === h.punt && k < i))));
     unicos.forEach((h, i) => {
       // El trozo del jugador acaba en el siguiente jugador o, tras sus cifras, en la primera palabra
       // (otra columna, p. ej. el equipo rival en un acta a dos columnas)
