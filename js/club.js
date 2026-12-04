@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.1';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.1';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.1';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.1';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.2';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.2';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.2';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.2';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.1';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.1';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.1';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.1';
+} from './ui.js?v=2026-12-04.2';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.2';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.2';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.2';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -256,9 +256,14 @@ function abrirEquipo(eq) {
 // ---------------------------------------------------------------------------
 // Estructura del equipo abierto
 // ---------------------------------------------------------------------------
+let vistaPintada = '';
 function pintarVista() {
+  // Al entrar en el equipo o cambiar de pestaña, se empieza arriba (con el banner de la marca a la vista).
+  const nueva = $('#club').hidden || vistaPintada !== `${E.id}/${vista}`;
+  vistaPintada = `${E.id}/${vista}`;
   $('#equipos').hidden = true;
   $('#club').hidden = false;
+  if (nueva) scrollTo(0, 0);
   $('#club').style.setProperty('--eq', E.color || '#38c6e8');
   document.title = `${E.nombre} · 40X20 FutsalHub`;
   $('#club-equipo').innerHTML = `${escudo(E)}<b>${esc(E.nombre)}</b><span class="cambiar" aria-hidden="true">⇄</span>`;

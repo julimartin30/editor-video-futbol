@@ -12,8 +12,8 @@
 //
 // Compartir un equipo = dejar su clave, cifrada para el otro entrenador, en su
 // buzón. Al quitar a alguien, el equipo cambia de clave.
-import * as C from './cripto.js?v=2026-12-04.1';
-import * as G from './github.js?v=2026-12-04.1';
+import * as C from './cripto.js?v=2026-12-04.2';
+import * as G from './github.js?v=2026-12-04.2';
 
 const RUTA_CLUB = 'club.json';
 const TABLAS = ['eventos', 'ejercicios', 'semanas', 'proyectos'];

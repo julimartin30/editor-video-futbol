@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ---------- Rotulación de marca ---------- */
-.marca-lockup, .vista-cab h1, .club-marca span, .hoja-titulo {
+.marca-lockup, .vista-cab h1, .cb-nombre, .hoja-titulo {
   font-family: var(--ancha); font-weight: 900; font-stretch: 125%;
   text-transform: uppercase; letter-spacing: -.015em; line-height: .9;
 }
@@ -110,9 +110,13 @@ h3, h4, h5 { font-family: var(--estrecha); }
 
 /* ---------- Estructura: lateral ---------- */
 .club-lateral { background: var(--pista); border-right: 2px solid var(--pintura); }
-.club-marca { display: flex; align-items: center; gap: 10px; padding: 4px 6px 12px; color: var(--pintura); text-decoration: none; border-bottom: 2px solid var(--pintura); }
+/* Banner de la marca: encabezado horizontal sobre el lateral y el contenido */
+.club-banner { grid-column: 1 / -1; display: flex; align-items: center; padding: 10px 24px; background: var(--pista); border-bottom: 2px solid var(--pintura); }
+.club-marca { display: flex; align-items: center; gap: 14px; color: var(--pintura); text-decoration: none; }
 .club-marca .logo-mini { width: 30px; height: auto; flex: none; }
-.club-marca span { font-size: 14px; line-height: .95; }
+.cb-nombre { font-size: 26px; line-height: 1; white-space: nowrap; }
+.cb-by { align-self: flex-end; margin-bottom: 1px; font: 400 14px/1 var(--texto); letter-spacing: .01em; color: var(--pintura-2); white-space: nowrap; }
+.club-marca:hover .cb-nombre span { color: var(--marcador); }
 .club-equipo:hover { background: var(--pista-media); border-color: var(--pintura); }
 .club-equipo b { font: 800 18px/1.05 var(--texto); }
 .club-nav a { color: var(--pintura); font: 600 17px var(--estrecha); border-left: 0; border-radius: var(--radio); }
@@ -166,8 +170,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--pintura); outlin
 .estudio > .cab { border-bottom: 2px solid var(--pintura); }
 .lateral { border-left: 2px solid var(--pintura); }
 
-@media (max-width: 760px) {
-  .club-marca { display: none; }
+@media (max-width: 640px) {
+  .club-banner { padding: 7px 12px; }
+  .club-marca { gap: 10px; }
+  .club-marca .logo-mini { width: 20px; }
+  .cb-nombre { font-size: 17px; }
+  .cb-by { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .equipo-card, .fab { transition: none; }

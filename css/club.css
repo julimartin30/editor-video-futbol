@@ -35,7 +35,7 @@
 .escudo i { font: 800 20px/1 var(--marcador-letra); font-style: normal; color: var(--pista); margin-top: -6px; }
 
 /* ---------- Estructura ---------- */
-.club { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+.club { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-height: 100vh; }
 .club-lateral {
   position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 14px; padding: 14px 10px;
   background: var(--pista-media); border-right: 1.5px solid var(--raya);
@@ -295,7 +295,7 @@
 
 /* ---------- Pantallas estrechas ---------- */
 @media (max-width: 900px) {
-  .club { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .club { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
   .club-lateral { position: sticky; top: 0; z-index: 15; height: auto; flex-direction: row; align-items: center; gap: 6px; padding: 6px 8px; border-right: 0; border-bottom: 1.5px solid var(--raya); overflow-x: auto; }
   .club-equipo b, .club-equipo .cambiar { display: none; }
   .club-nav { display: flex; gap: 2px; }
