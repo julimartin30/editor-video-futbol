@@ -438,8 +438,62 @@
 .hj-pie { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 14px; font: 900 9.5px 'Archivo', Arial, sans-serif; font-stretch: 125%; text-transform: uppercase; color: var(--h-gris); }
 .hj-pie svg { width: 13px; height: auto; }
 
+/* ---------- Planificación mensual / semanal en papel ---------- */
+.hoja-plan .pl-lista { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+.hoja-plan .pl-lista li { position: relative; padding-left: 16px; font-weight: 500; }
+.hoja-plan .pl-lista li::before { content: ''; position: absolute; left: 2px; top: .5em; width: 6px; height: 6px; background: var(--h-rojo); }
+.pl-nada { color: var(--h-gris); }
+.pl-ev { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; padding: 2px 4px 2px 6px; margin-top: 3px; border-left: 3px solid var(--c); background: var(--h-hueso); font-size: 10.5px; line-height: 1.2; }
+.pl-ev b { font-weight: 800; }
+.pl-ev span { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+.pl-ev em { margin-left: auto; font-style: normal; font-weight: 800; color: var(--h-rojo); }
+.pm-cal { display: grid; grid-template-columns: 34px repeat(7, minmax(0, 1fr)); margin-top: 16px; border: 2px solid #000; }
+.pm-dsem { padding: 5px 6px; font: 900 12px 'Archivo', Arial, sans-serif; font-stretch: 115%; text-transform: uppercase; background: #000; color: #fff; }
+.pm-cal > div:first-child { background: #000; }
+.pm-sem { display: grid; place-items: center; background: var(--h-hueso); border-top: 1px solid var(--h-linea); writing-mode: vertical-rl; transform: rotate(180deg); font: 800 11px 'Archivo', Arial, sans-serif; color: var(--h-gris); }
+.pm-dia { min-height: 82px; padding: 4px 5px 6px; border-top: 1px solid var(--h-linea); border-left: 1px solid var(--h-linea); }
+.pm-dia.fuera { background: repeating-linear-gradient(135deg, transparent 0 7px, var(--h-hueso) 7px 8px); }
+.pm-dia.fuera .pm-num { color: var(--h-linea); }
+.pm-num { font: 900 14px/1 'Archivo', Arial, sans-serif; font-stretch: 112%; }
+.pm-ley { display: flex; gap: 14px; margin-top: 8px; font-weight: 600; font-size: 11px; color: var(--h-gris); }
+.pm-ley span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+.pm-tact-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 22px; }
+.pm-tact-l h3 { font: 900 13px 'Archivo', Arial, sans-serif; margin-bottom: 4px; }
+.pm-tact-l h3 span { font: 600 11px 'Archivo Narrow', Arial, sans-serif; color: var(--h-gris); margin-left: 4px; }
+.ps-riv { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 18px; }
+.ps-partido { display: grid; gap: 2px; padding: 8px 10px; border: 2px solid #000; margin-bottom: 8px; position: relative; }
+.ps-partido span { font: 600 11px 'Archivo Narrow', Arial, sans-serif; color: var(--h-gris); }
+.ps-partido b { font: 900 18px/1.1 'Archivo', Arial, sans-serif; font-stretch: 112%; text-transform: uppercase; }
+.ps-partido em { position: absolute; right: 10px; bottom: 8px; font: 900 18px/1 'Archivo', Arial, sans-serif; font-style: normal; color: var(--h-rojo); }
+.ps-sub { font: 700 12px 'Archivo Narrow', Arial, sans-serif; color: var(--h-gris); margin: 6px 0 4px !important; }
+.ps-dias { border: 2px solid #000; }
+.ps-dia { display: grid; grid-template-columns: 92px minmax(0, 1fr); border-top: 1px solid var(--h-linea); }
+.ps-dia:first-child { border-top: 0; }
+.ps-fecha { display: grid; align-content: start; gap: 2px; padding: 8px; background: var(--h-hueso); }
+.ps-fecha b { font: 900 14px/1 'Archivo', Arial, sans-serif; font-stretch: 115%; text-transform: uppercase; }
+.ps-fecha span { font: 600 11px 'Archivo Narrow', Arial, sans-serif; color: var(--h-gris); }
+.ps-dia.sin-ev .ps-fecha b { color: var(--h-gris); }
+.ps-evs { display: grid; gap: 8px; padding: 8px 10px; }
+.ps-ev { border-left: 4px solid var(--c); padding-left: 9px; }
+.ps-ev-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ps-ev-cab b { font: 900 14px 'Archivo', Arial, sans-serif; }
+.ps-tipo { font: 700 11px 'Archivo Narrow', Arial, sans-serif; color: var(--h-gris); }
+.ps-ev-cab strong { font: 800 13.5px 'Archivo', Arial, sans-serif; }
+.ps-ev-cab em { margin-left: auto; font: 900 14px 'Archivo', Arial, sans-serif; font-style: normal; color: var(--h-rojo); }
+.ps-lugar { font-size: 11px; color: var(--h-gris); }
+.ps-ejs { margin: 5px 0 0; padding: 0; list-style: none; counter-reset: ej; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 16px; }
+.ps-ejs li { counter-increment: ej; display: flex; gap: 6px; align-items: baseline; border-bottom: 1px dotted var(--h-linea); padding-bottom: 2px; }
+.ps-ejs li::before { content: counter(ej); width: 15px; height: 15px; display: grid; place-items: center; flex: none; background: var(--t); color: #fff; font: 800 9.5px 'Archivo', Arial, sans-serif; }
+.ps-ejs li span { flex: 1; min-width: 0; font-weight: 600; font-size: 11.5px; }
+.ps-ejs small { font-weight: 800; font-size: 11px; }
+.hoja-plan.apaisada { max-width: 1120px; }
+
 @media print {
   @page { size: A4 portrait; margin: 8mm; }
+  @page apaisada { size: A4 landscape; margin: 8mm; }
+  body.imprimiendo .hoja.apaisada { page: apaisada; }
+  body.imprimiendo .pm-cal > div, body.imprimiendo .ps-dia, body.imprimiendo .ps-riv section { break-inside: avoid; }
+  body.imprimiendo .pm-dia { min-height: 70px; }
   :root:has(body.imprimiendo) { color-scheme: light; background: #fff !important; }
   html, body.imprimiendo { background: #fff !important; }
   body.imprimiendo > :not(#modal) { display: none !important; }

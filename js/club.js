@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.6';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.6';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.6';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.6';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.7';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.7';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.7';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.7';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.6';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.6';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.6';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.6';
+} from './ui.js?v=2026-12-04.7';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.7';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.7';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.7';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -311,6 +311,7 @@ function htmlCalendario() {
       </div>
       <span class="espacio"></span>
       <button type="button" class="btn" data-importar-cal>Importar calendario</button>
+      <button type="button" class="btn" data-pdf="mes" title="Exportar el mes a PDF">PDF</button>
       <div class="leyenda">${Object.values(TIPOS_EV).map((t) => `<span style="--c:${t.color}">${t.nombre}</span>`).join('')}</div>
     </header>
     <div class="cal" style="--filas:${lunes.length}">
@@ -618,6 +619,7 @@ function htmlSemana() {
         <button type="button" class="btn icono" data-semnav="1" title="Semana siguiente">›</button>
       </div>
       <span class="espacio"></span>
+      <button type="button" class="btn" data-pdf="semana" title="Exportar la semana a PDF">PDF</button>
       ${conInfo.length ? `<select data-sem-ir aria-label="Ir a una semana"><option value="">Semanas planificadas…</option>
         ${conInfo.map((x) => `<option value="${x.lunes}" ${x.lunes === l ? 'selected' : ''}>S${semanaIso(x.lunes)} · ${fechaCorta(x.lunes)}${puntos(x.tactico)[0] ? ' · ' + esc(puntos(x.tactico)[0].slice(0, 40)) : ''}</option>`).join('')}</select>` : ''}
     </header>
@@ -644,10 +646,12 @@ function htmlSemana() {
 }
 
 // Rival de la última jornada (antes de esta semana) y del próximo partido (desde el lunes).
-function htmlRivales(l, s) {
+function rivalesDe(l) {
   const ps = eventos.filter((ev) => ev.tipo === 'partido').sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
-  const ult = ps.filter((ev) => ev.fecha < l).pop();
-  const prox = ps.find((ev) => ev.fecha >= l);
+  return { ult: ps.filter((ev) => ev.fecha < l).pop(), prox: ps.find((ev) => ev.fecha >= l) };
+}
+function htmlRivales(l, s) {
+  const { ult, prox } = rivalesDe(l);
   const fechaP = (ev) => `${DIAS[(deIso(ev.fecha).getDay() + 6) % 7]} ${deIso(ev.fecha).getDate()} ${MESES[deIso(ev.fecha).getMonth()].slice(0, 3)}${ev.hora ? ' · ' + esc(horaCorta(ev.hora)) : ''}`;
   const tarjeta = (ev, etiqueta) => {
     if (!ev) return `<div class="riv-vacio">${etiqueta === 'ult' ? 'No hay partidos anteriores en el calendario.' : 'No hay ningún partido programado a partir de esta semana.'}</div>`;
@@ -911,6 +915,100 @@ function htmlHoja(w) {
     </section>
     <footer class="hj-pie">${document.querySelector('.logo-mini')?.outerHTML || ''}<span>40X20 FutsalHub</span></footer>
   </article>`;
+}
+
+// ---------------------------------------------------------------------------
+// Planificación mensual y semanal en PDF (con el estilo de la hoja de sesión)
+// ---------------------------------------------------------------------------
+const cabHoja = (titulo, meta) => `<header class="hj-cab">
+    <div class="hj-tit"><h1 class="hoja-titulo">${titulo}</h1><p class="hj-meta">${meta.filter(Boolean).map(esc).join('<i></i>')}</p></div>
+    <div class="hj-eq">${escudo(E)}<div><b>${esc(E.nombre)}</b>${E.temporada ? `<span>Temporada ${esc(E.temporada)}</span>` : ''}</div></div>
+  </header>`;
+const pieHoja = () => `<footer class="hj-pie">${document.querySelector('.logo-mini')?.outerHTML || ''}<span>40X20 FutsalHub</span></footer>`;
+const listaHoja = (txt) => { const ps = puntos(txt); return ps.length ? `<ul class="pl-lista">${ps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="pl-nada">—</p>'; };
+const lineaEv = (ev) => {
+  const r = ev.tipo === 'partido' && resultado(ev);
+  const min = ev.tipo === 'entrenamiento' && minutosSesion(ev);
+  return `<div class="pl-ev" style="--c:${TIPOS_EV[ev.tipo].color}">${ev.hora ? `<b>${esc(horaCorta(ev.hora))}</b>` : ''}<span>${esc(tituloEv(ev))}</span>${r ? `<em>${r}</em>` : ''}${min ? `<em>${min}′</em>` : ''}</div>`;
+};
+
+function htmlMesPdf() {
+  const { y, m } = mes;
+  const primero = iso(new Date(y, m, 1)), ultimo = iso(new Date(y, m + 1, 0));
+  const lunes = [];
+  for (let l = lunesDe(primero); l <= ultimo; l = sumarDias(l, 7)) lunes.push(l);
+  const delMes = eventos.filter((ev) => ev.fecha >= primero && ev.fecha <= ultimo);
+  const n = (t) => delMes.filter((ev) => ev.tipo === t).length;
+  const cuenta = [n('partido') && `${n('partido')} partido${n('partido') > 1 ? 's' : ''}`, n('entrenamiento') && `${n('entrenamiento')} entrenamiento${n('entrenamiento') > 1 ? 's' : ''}`, n('pliegues') && `${n('pliegues')} de pliegues`];
+  const tact = lunes.map((l) => [l, puntos(semanas.get(l)?.tactico)]).filter(([, ps]) => ps.length);
+  return `<article class="hoja hoja-plan apaisada">
+    ${cabHoja('Planificación<br>mensual', [`${MESES[m][0].toUpperCase() + MESES[m].slice(1)} ${y}`, ...cuenta])}
+    <div class="pm-cal">
+      <div></div>${DIAS.map((d) => `<div class="pm-dsem">${d}</div>`).join('')}
+      ${lunes.map((l) => `<div class="pm-sem">S${semanaIso(l)}</div>${[0, 1, 2, 3, 4, 5, 6].map((i) => {
+        const f = sumarDias(l, i);
+        return `<div class="pm-dia${f < primero || f > ultimo ? ' fuera' : ''}"><span class="pm-num">${deIso(f).getDate()}</span>${eventosDe(f).map(lineaEv).join('')}</div>`;
+      }).join('')}`).join('')}
+    </div>
+    <div class="pm-ley">${Object.values(TIPOS_EV).map((t) => `<span style="--c:${t.color}">${t.nombre}</span>`).join('')}</div>
+    ${tact.length ? `<section class="hj-sec pm-tact"><h2 class="hj-h">Contenidos tácticos</h2>
+      <div class="pm-tact-l">${tact.map(([l, ps]) => `<div><h3>S${semanaIso(l)} <span>${fechaCorta(l)} – ${fechaCorta(sumarDias(l, 6))}</span></h3><ul class="pl-lista">${ps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
+    </section>` : ''}
+    ${pieHoja()}
+  </article>`;
+}
+
+function htmlSemanaPdf() {
+  const l = semanaVista, s = semana(l);
+  const { ult, prox } = rivalesDe(l);
+  const partido = (ev, vacio) => {
+    if (!ev) return `<p class="pl-nada">${vacio}</p>`;
+    const r = resultado(ev);
+    return `<div class="ps-partido"><span>${[ev.jornada && `J${ev.jornada}`, ev.condicion === 'visitante' ? 'Visitante' : 'Local', fechaLarga(ev.fecha), ev.hora && horaCorta(ev.hora), ev.lugar].filter(Boolean).map(esc).join(' · ')}</span>
+      <b>${esc(ev.rival || 'Rival')}</b>${r ? `<em>${r}</em>` : ''}</div>`;
+  };
+  const dias = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+    const f = sumarDias(l, i), evs = eventosDe(f);
+    return `<div class="ps-dia${evs.length ? "" : " sin-ev"}">
+      <div class="ps-fecha"><b>${DIAS[i]}</b><span>${deIso(f).getDate()} ${MESES[deIso(f).getMonth()].slice(0, 3)}</span></div>
+      <div class="ps-evs">${evs.map((ev) => `<div class="ps-ev" style="--c:${TIPOS_EV[ev.tipo].color}">
+        <div class="ps-ev-cab">${ev.hora ? `<b>${esc(horaCorta(ev.hora))}</b>` : ''}${tituloEv(ev) !== TIPOS_EV[ev.tipo].nombre ? `<span class="ps-tipo">${TIPOS_EV[ev.tipo].nombre}</span>` : ''}<strong>${esc(tituloEv(ev))}</strong>${ev.tipo === 'partido' && resultado(ev) ? `<em>${resultado(ev)}</em>` : ''}${ev.tipo === 'entrenamiento' && minutosSesion(ev) ? `<em>${minutosSesion(ev)}′</em>` : ''}</div>
+        ${ev.lugar ? `<div class="ps-lugar">${esc(ev.lugar)}</div>` : ''}
+        ${ev.tipo === 'entrenamiento' && ev.ejercicios?.length ? `<ol class="ps-ejs">${ev.ejercicios.map((it) => { const ej = ejercicio(it.ejercicioId); return `<li style="--t:${colorTipo(ej.tipo)}"><span>${esc(ej.nombre)}</span><small>${+it.duracion || 0}′</small></li>`; }).join('')}</ol>` : ''}
+      </div>`).join('') || '<span class="pl-nada">—</span>'}</div>
+    </div>`;
+  }).join('');
+  return `<article class="hoja hoja-plan">
+    ${cabHoja('Planificación<br>semanal', [`Semana ${semanaIso(l)}`, `${fechaCorta(l)} – ${fechaCorta(sumarDias(l, 6))} ${deIso(sumarDias(l, 6)).getFullYear()}`])}
+    <div class="ps-riv">
+      <section><h2 class="hj-h">Última jornada</h2>${partido(ult, 'Sin partidos anteriores')}<h3 class="ps-sub">Feedback de competición</h3>${listaHoja(s.feedback)}</section>
+      <section><h2 class="hj-h">Próximo rival</h2>${partido(prox, 'Sin próximo partido')}<h3 class="ps-sub">Anotaciones</h3>${listaHoja(s.rivalNotas)}</section>
+    </div>
+    <section class="hj-sec"><h2 class="hj-h">Contenidos tácticos</h2>${listaHoja(s.tactico)}</section>
+    <section class="hj-sec"><h2 class="hj-h">Semana</h2><div class="ps-dias">${dias}</div></section>
+    ${pieHoja()}
+  </article>`;
+}
+
+function abrirPlanPdf(tipo) {
+  const caja = abrirModal(`<div class="hoja-acc">
+      <h3 class="conv-t">${tipo === 'mes' ? 'Planificación mensual' : 'Planificación semanal'}</h3>
+      <span class="espacio"></span>
+      <button type="button" class="btn prim" data-acc="imprimir">Imprimir / PDF</button>
+      <button type="button" class="btn" data-acc="x">Cerrar</button>
+    </div>
+    <div class="hoja-papel">${tipo === 'mes' ? htmlMesPdf() : htmlSemanaPdf()}</div>`);
+  caja.classList.add('muy-ancha', 'con-hoja');
+  const nombre = tipo === 'mes' ? `Planificación ${MESES[mes.m]} ${mes.y} · ${E.nombre}` : `Planificación semana ${semanaIso(semanaVista)} · ${E.nombre}`;
+  caja.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-acc]');
+    if (b?.dataset.acc === 'x') cerrarModal();
+    if (b?.dataset.acc === 'imprimir') {
+      const t = document.title; document.title = nombre; // nombre propuesto para el PDF
+      imprimirHoja();
+      setTimeout(() => { document.title = t; }, 1500);
+    }
+  });
 }
 
 function imprimirHoja() {
@@ -1595,6 +1693,7 @@ vistaEl.addEventListener('click', (e) => {
   const b = t.closest('button, [data-fecha]');
   if (!b) return;
   if (b.hasAttribute('data-importar-cal')) return abrirImportarCal();
+  if (b.dataset.pdf) return abrirPlanPdf(b.dataset.pdf);
   if (b.dataset.cal) {
     if (b.dataset.cal === 'hoy') mes = { y: new Date().getFullYear(), m: new Date().getMonth() };
     else { const d = new Date(mes.y, mes.m + +b.dataset.cal, 1); mes = { y: d.getFullYear(), m: d.getMonth() }; }

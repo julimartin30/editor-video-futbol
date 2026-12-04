@@ -1,9 +1,9 @@
-import { almacen } from './almacen.js?v=2026-12-04.6';
-import { dibujarFormas, EditorDibujo, rectContenido } from './dibujo.js?v=2026-12-04.6';
-import { exportarVideo, puedeExportar, formasVisibles, duracionTotal } from './exportar.js?v=2026-12-04.6';
-import { iniciarDivisores } from './divisores.js?v=2026-12-04.6';
-import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo } from './util.js?v=2026-12-04.6';
-import { modal, abrirModal, cerrarModal, pedirTexto, POSICIONES, ordenDorsal, avatarJug, reducirImagen } from './ui.js?v=2026-12-04.6';
+import { almacen } from './almacen.js?v=2026-12-04.7';
+import { dibujarFormas, EditorDibujo, rectContenido } from './dibujo.js?v=2026-12-04.7';
+import { exportarVideo, puedeExportar, formasVisibles, duracionTotal } from './exportar.js?v=2026-12-04.7';
+import { iniciarDivisores } from './divisores.js?v=2026-12-04.7';
+import { $, $$, esc, uid, r2, fmt, leerTiempo, evento, descargar, nombreArchivo } from './util.js?v=2026-12-04.7';
+import { modal, abrirModal, cerrarModal, pedirTexto, POSICIONES, ordenDorsal, avatarJug, reducirImagen } from './ui.js?v=2026-12-04.7';
 
 // ---------------------------------------------------------------------------
 // Panel por defecto: [nombre, color, tecla, grupo, segundos antes, segundos después, modo]
@@ -21,7 +21,7 @@ const PANEL_DEFECTO = [
   ['Incorporaciones de portero', COLOR_GRUPO['Situaciones especiales'], '8', 'Situaciones especiales', 8, 6],
 ];
 const VERSION_PANEL = 3;
-const VERSION_APP = '2026-12-04.6'; // cambiar también los ?v= de index.html y de los import al publicar
+const VERSION_APP = '2026-12-04.7'; // cambiar también los ?v= de index.html y de los import al publicar
 
 const panelPorDefecto = () =>
   PANEL_DEFECTO.map(([nombre, color, tecla, grupo, antes, despues, modo]) => ({
