@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.8';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.8';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.8';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.8';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.9';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.9';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.9';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.9';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.8';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.8';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.8';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.8';
+} from './ui.js?v=2026-12-04.9';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.9';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.9';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.9';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -1217,9 +1217,11 @@ function abrirEvento(ev, est = {}) {
     caja.classList.toggle('ancha', w.tipo !== 'entrenamiento');
     caja.classList.toggle('con-hoja', modo === 'hoja' || modo === 'conv');
     box.innerHTML = modo === 'hoja' ? htmlVistaHoja(w) : modo === 'conv' ? htmlConvTexto(w) : htmlEvento(w, !original, sel);
+    box.querySelectorAll('[data-li]').forEach(ajustarAlto);
     caja.scrollTop = sc;
   };
   pintar();
+  activarListas(box, (campo, texto) => { w[campo] = texto; });
   const volver = (m = 'editar') => () => abrirEvento(ev, { w, sel, modo: m });
 
   const guardarEv = async () => {
@@ -1458,7 +1460,7 @@ function htmlSesionEd(w, sel) {
     ${htmlConvEd(w, sel)}
     <h4 class="sec-t sec-barra">Objetivos</h4>
     <label class="campo"><span>Objetivos generales</span><input data-e="objGeneral" value="${esc(w.objGeneral)}" maxlength="160" placeholder="MdJ ofensivo: ataque 3-1"></label>
-    <label class="campo"><span>Objetivos específicos</span><textarea data-e="objEspecificos" rows="4" placeholder="Uno por línea">${esc(w.objEspecificos)}</textarea></label>
+    <div class="campo"><span>Objetivos específicos</span>${htmlLista('objEspecificos', w.objEspecificos, 'Fijar al pívot rival con el cierre')}</div>
     <div class="sesion-cab sec-barra"><h4>Contenidos</h4><span class="ses-total" id="ses-total">${totalSesion(w)}</span></div>
     ${FASES.map((fase) => {
       const its = w.ejercicios.map((it, i) => [it, i]).filter(([it]) => it.fase === fase);
@@ -1708,8 +1710,6 @@ vistaEl.addEventListener('click', (e) => {
   }
   if (b.dataset.ev) return abrirEvento(eventos.find((x) => x.id === b.dataset.ev));
   if (b.dataset.nuevoEv) return elegirTipo(b.dataset.nuevoEv);
-  if (b.dataset.liMas) { const ul = vistaEl.querySelector(`[data-lista="${b.dataset.liMas}"]`); return nuevoPunto(ul, null); }
-  if (b.hasAttribute('data-li-quitar')) { const li = b.closest('li'), ul = li.parentElement; if (ul.children.length > 1) li.remove(); else li.querySelector('[data-li]').value = ''; return guardarLista(ul); }
   if (b.dataset.jug) return abrirJugador(E.jugadores.find((j) => j.id === b.dataset.jug));
   if (b.dataset.acc === 'nuevo-jug') return abrirJugador(null);
   if (b.dataset.ej) return abrirEjercicio(ejercicios.find((x) => x.id === b.dataset.ej));
@@ -1734,16 +1734,10 @@ vistaEl.addEventListener('input', (e) => {
   const t = e.target;
   if (t.dataset.fej === 'texto') { filtroEj.texto = t.value; $('#ej-res').innerHTML = htmlListaEj(); return; }
   if (t.dataset.s) { const s = semana(semanaVista); s[t.dataset.s] = t.value; guardarSemana(s); }
-  if (t.hasAttribute('data-li')) { ajustarAlto(t); guardarLista(t.closest('[data-lista]')); }
 });
-// Listas de la semana: Intro crea un punto debajo; borrar en un punto vacío lo quita.
-// Cada punto crece en alto con su texto (los puntos largos se leen enteros).
+// Listas editables (semana y objetivos de la sesión): Intro crea un punto debajo;
+// borrar en un punto vacío lo quita. Cada punto crece en alto con su texto.
 function ajustarAlto(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
-function guardarLista(ul) {
-  const s = semana(semanaVista);
-  s[ul.dataset.lista] = [...ul.querySelectorAll('[data-li]')].map((i) => i.value.trim()).filter(Boolean).join('\n');
-  guardarSemana(s);
-}
 function nuevoPunto(ul, trasLi, valor = '') {
   const li = document.createElement('li');
   li.innerHTML = `<textarea data-li rows="1" aria-label="Punto"></textarea><button type="button" class="li-quitar" data-li-quitar title="Quitar este punto" aria-label="Quitar este punto">×</button>`;
@@ -1754,43 +1748,59 @@ function nuevoPunto(ul, trasLi, valor = '') {
   li.querySelector('textarea').focus();
   return li;
 }
-vistaEl.addEventListener('keydown', (e) => {
-  const t = e.target;
-  if (!t.hasAttribute?.('data-li') || e.isComposing) return;
-  const li = t.closest('li'), ul = li.parentElement;
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    const resto = t.value.slice(t.selectionEnd);
-    t.value = t.value.slice(0, t.selectionStart);
-    const n = nuevoPunto(ul, li, resto.trim());
-    n.querySelector('[data-li]').setSelectionRange(0, 0);
+/** Activa las listas de `root`; `guardar(campo, texto)` recibe el texto con un punto por línea. */
+function activarListas(root, guardar) {
+  const guardarLista = (ul) => guardar(ul.dataset.lista, [...ul.querySelectorAll('[data-li]')].map((i) => i.value.trim()).filter(Boolean).join('\n'));
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-li-mas], [data-li-quitar]');
+    if (!b) return;
+    if (b.dataset.liMas) return nuevoPunto(root.querySelector(`[data-lista="${b.dataset.liMas}"]`), null);
+    const li = b.closest('li'), ul = li.parentElement;
+    if (ul.children.length > 1) li.remove(); else li.querySelector('[data-li]').value = '';
     guardarLista(ul);
-  } else if (e.key === 'Backspace' && !t.value && ul.children.length > 1) {
+  });
+  root.addEventListener('input', (e) => {
+    if (e.target.hasAttribute?.('data-li')) { ajustarAlto(e.target); guardarLista(e.target.closest('[data-lista]')); }
+  });
+  root.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (!t.hasAttribute?.('data-li') || e.isComposing) return;
+    const li = t.closest('li'), ul = li.parentElement;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const resto = t.value.slice(t.selectionEnd);
+      t.value = t.value.slice(0, t.selectionStart);
+      const n = nuevoPunto(ul, li, resto.trim());
+      n.querySelector('[data-li]').setSelectionRange(0, 0);
+      guardarLista(ul);
+    } else if (e.key === 'Backspace' && !t.value && ul.children.length > 1) {
+      e.preventDefault();
+      const prev = li.previousElementSibling || li.nextElementSibling;
+      li.remove();
+      const pi = prev.querySelector('[data-li]'); pi.focus(); pi.setSelectionRange(pi.value.length, pi.value.length);
+      guardarLista(ul);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const enBorde = e.key === 'ArrowDown' ? t.selectionStart === t.value.length : t.selectionStart === 0;
+      const otro = enBorde && (e.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling)?.querySelector('[data-li]');
+      if (otro) { e.preventDefault(); otro.focus(); }
+    }
+  });
+  // Pegar varias líneas: un punto por línea.
+  root.addEventListener('paste', (e) => {
+    const t = e.target;
+    if (!t.hasAttribute?.('data-li')) return;
+    const ls = puntos(e.clipboardData.getData('text'));
+    if (ls.length < 2) return;
     e.preventDefault();
-    const prev = li.previousElementSibling || li.nextElementSibling;
-    li.remove();
-    const pi = prev.querySelector('[data-li]'); pi.focus(); pi.setSelectionRange(pi.value.length, pi.value.length);
+    const li = t.closest('li'), ul = li.parentElement;
+    t.value = (t.value.slice(0, t.selectionStart) + ls[0]).trim();
+    ajustarAlto(t);
+    let ult = li;
+    for (const x of ls.slice(1)) ult = nuevoPunto(ul, ult, x);
     guardarLista(ul);
-  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    const enBorde = e.key === 'ArrowDown' ? t.selectionStart === t.value.length : t.selectionStart === 0;
-    const otro = enBorde && (e.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling)?.querySelector('[data-li]');
-    if (otro) { e.preventDefault(); otro.focus(); }
-  }
-});
-// Pegar varias líneas: un punto por línea.
-vistaEl.addEventListener('paste', (e) => {
-  const t = e.target;
-  if (!t.hasAttribute?.('data-li')) return;
-  const ls = puntos(e.clipboardData.getData('text'));
-  if (ls.length < 2) return;
-  e.preventDefault();
-  const li = t.closest('li'), ul = li.parentElement;
-  t.value = (t.value.slice(0, t.selectionStart) + ls[0]).trim();
-  ajustarAlto(t);
-  let ult = li;
-  for (const x of ls.slice(1)) ult = nuevoPunto(ul, ult, x);
-  guardarLista(ul);
-});
+  });
+}
+activarListas(vistaEl, (campo, texto) => { const s = semana(semanaVista); s[campo] = texto; guardarSemana(s); });
 vistaEl.addEventListener('change', (e) => {
   if (e.target.matches('[data-sem-ir]') && e.target.value) { semanaVista = e.target.value; pintarVista(); }
 });
