@@ -749,3 +749,18 @@ a.btn { text-decoration: none; }
   .pl-tabla input, .pl-tabla input[type=time] { width: 100%; max-width: none; }
   .pl-reparto-c .campo { width: calc(50% - 6px); }
 }
+
+/* ---------- Partido: postpartido con los minutos de cada convocado ---------- */
+.pp-min { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px 14px; }
+.pp-min li { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px; border: 1.5px solid var(--raya); border-radius: var(--radio); background: var(--pista-alta); }
+.pp-min .avatar { width: 30px; height: 30px; flex: none; font-size: 12px; }
+.pp-dorsal { width: 20px; text-align: center; font-weight: 800; color: var(--pintura-2); flex: none; }
+.pp-nombre { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-nombre small { color: var(--pintura-2); font-weight: 600; }
+.pp-in { display: flex; align-items: center; gap: 2px; font-weight: 700; flex: none; }
+.pp-in input { width: 56px; text-align: center; font-weight: 800; }
+.pp-total { margin: 8px 0 0; color: var(--pintura-2); font-weight: 600; }
+.pp-total b { color: var(--pintura); font-size: 16px; }
+.pp-vacio { margin: 2px 0; }
+.ev-cab + .sec-t.sec-barra { border-top: 0; padding-top: 0; margin-top: 12px; }
+.pp-min .av-dorsal, .pp-min .av-lesion { display: none; }

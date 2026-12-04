@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.9';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.9';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.9';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.9';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.10';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.10';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.10';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.10';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.9';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.9';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.9';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.9';
+} from './ui.js?v=2026-12-04.10';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.10';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.10';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.10';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -1184,7 +1184,7 @@ function htmlConvTexto(w) {
 }
 
 function completarEvento(ev) {
-  if (ev.tipo === 'partido') { ev.rival ??= ''; ev.condicion ??= 'local'; ev.competicion ??= ''; ev.jornada ??= ''; ev.golesFavor ??= ''; ev.golesContra ??= ''; }
+  if (ev.tipo === 'partido') { ev.rival ??= ''; ev.condicion ??= 'local'; ev.competicion ??= ''; ev.jornada ??= ''; ev.golesFavor ??= ''; ev.golesContra ??= ''; ev.minutos ??= {}; }
   if (ev.tipo === 'entrenamiento') {
     ev.titulo ??= ''; ev.ejercicios ??= []; ev.objGeneral ??= ''; ev.objEspecificos ??= '';
     ev.nJugadores ??= ''; ev.nPorteros ??= ''; ev.rec ??= '';
@@ -1231,6 +1231,9 @@ function abrirEvento(ev, est = {}) {
       for (const [k, h] of Object.entries(w.citas)) if (!h) delete w.citas[k];
     }
     if (w.conv && w.tipo !== 'partido' && w.tipo !== 'entrenamiento') delete w.conv;
+    if (w.tipo === 'partido') {
+      for (const [k, m] of Object.entries(w.minutos ||= {})) if (m === '' || !w.conv.jugadores.includes(k)) delete w.minutos[k];
+    } else delete w.minutos;
     if (w.tipo === 'entrenamiento') w.duracion = minutosSesion(w) || TIPOS_EV.entrenamiento.duracion;
     if (eventos.find((x) => x.id === w.id)) Object.assign(eventos.find((x) => x.id === w.id), w); else eventos.push(w);
     await almacen.poner('eventos', eventos.find((x) => x.id === w.id));
@@ -1256,6 +1259,9 @@ function abrirEvento(ev, est = {}) {
     } else if (t.dataset.si) {
       w.ejercicios[+t.closest('[data-i]').dataset.i].duracion = num(t.value);
       actualizarTotales();
+    } else if (t.dataset.min) {
+      w.minutos[t.dataset.min] = num(t.value);
+      $('#pp-total').textContent = convocados(w).reduce((s, x) => s + (+w.minutos[x.j.id] || 0), 0) + '′';
     } else if (t.dataset.cita) {
       w.citas[t.dataset.cita] = t.value;
     } else if (t.dataset.med) {
@@ -1276,6 +1282,7 @@ function abrirEvento(ev, est = {}) {
   const contarConv = () => {
     w.conv.rec = w.conv.rec.filter((id) => w.conv.jugadores.includes(id));
     $('#conv-n').textContent = w.conv.jugadores.length || '';
+    if (w.tipo === 'partido') { const m = $('#pp-min'); if (m) m.innerHTML = htmlMinutosEd(w); }
     if (w.tipo !== 'entrenamiento') return;
     if (!w.conv.jugadores.length) { w.nJugadores = w.nPorteros = w.rec = ''; }
     aplicarConv(w);
@@ -1561,24 +1568,42 @@ function textoPliegues(w) {
   return L.join('\n');
 }
 
+/** Postpartido: minutos jugados por cada convocado. */
+function htmlMinutosEd(w) {
+  const l = convocados(w);
+  w.minutos ||= {};
+  if (!l.length) return '<p class="muted pp-vacio">Convoca jugadores para anotar sus minutos.</p>';
+  const total = l.reduce((t, x) => t + (+w.minutos[x.j.id] || 0), 0);
+  return `<ul class="pp-min">${l.map((x) => `<li>
+      ${avatarJug(x.j)}<span class="pp-dorsal">${esc(x.j.dorsal ?? '')}</span>
+      <span class="pp-nombre">${esc(x.j.nombre || 'Sin nombre')}${x.fuera ? ` <small>${esc(abrevEq(x.eq))}</small>` : ''}</span>
+      <label class="pp-in"><input type="number" inputmode="numeric" min="0" max="60" data-min="${x.j.id}" value="${esc(w.minutos[x.j.id] ?? '')}" placeholder="0" aria-label="Minutos de ${esc(x.j.nombre || 'jugador')}">′</label>
+    </li>`).join('')}</ul>
+    <p class="pp-total">Total <b id="pp-total">${total}′</b></p>`;
+}
+
 function htmlEvento(w, esNuevo, sel) {
   const t = TIPOS_EV[w.tipo];
   const c = (k, label, extra = '', clase = '') => `<label class="campo ${clase}"><span>${label}</span><input data-e="${k}" value="${esc(w[k] ?? '')}" ${extra}></label>`;
   let cuerpo = '';
   if (w.tipo === 'partido') {
     cuerpo = `
+      <h4 class="sec-t sec-barra">Datos del partido</h4>
       <div class="rejilla-3">
         ${c('rival', 'Rival', 'maxlength="80" autofocus', 'span-2')}
         <label class="campo"><span>Condición</span><div class="seg">${['local', 'visitante'].map((x) => `<button type="button" class="${w.condicion === x ? 'on' : ''}" data-cond="${x}">${x === 'local' ? 'Local' : 'Visitante'}</button>`).join('')}</div></label>
-        ${c('competicion', 'Competición')}
+        ${c('fecha', 'Fecha', 'type="date" required')}
+        ${c('hora', 'Hora', 'type="time"')}
         ${c('jornada', 'Jornada', 'maxlength="10"')}
-        ${c('lugar', 'Lugar')}
-        <div class="campo"><span>Resultado</span><div class="marcador-in">
-          <input data-e="golesFavor" type="number" min="0" max="99" value="${esc(w.golesFavor)}" aria-label="Goles a favor"><b>–</b>
-          <input data-e="golesContra" type="number" min="0" max="99" value="${esc(w.golesContra)}" aria-label="Goles en contra"></div></div>
+        ${c('competicion', 'Competición')}
+        ${c('lugar', 'Lugar', '', 'span-2')}
       </div>
       ${htmlConvEd(w, sel)}
-      <label class="campo"><span>Notas</span><textarea data-e="notas" rows="3">${esc(w.notas)}</textarea></label>
+      <h4 class="sec-t sec-barra">Postpartido</h4>
+      <div class="campo"><span>Resultado</span><div class="marcador-in">
+        <input data-e="golesFavor" type="number" min="0" max="99" value="${esc(w.golesFavor)}" aria-label="Goles a favor"><b>–</b>
+        <input data-e="golesContra" type="number" min="0" max="99" value="${esc(w.golesContra)}" aria-label="Goles en contra"></div></div>
+      <div class="campo"><span>Minutos jugados</span><div id="pp-min">${htmlMinutosEd(w)}</div></div>
       <div class="fila"><button type="button" class="btn" data-acc="analisis">▶ ${w.analisisId ? 'Abrir análisis de vídeo' : 'Crear análisis de vídeo'}</button></div>`;
   } else if (w.tipo === 'entrenamiento') {
     cuerpo = htmlSesionEd(w, sel);
@@ -1592,7 +1617,7 @@ function htmlEvento(w, esNuevo, sel) {
     <div class="ev-cab" style="--c:${t.color}">
       <div class="seg seg-tipo">${Object.entries(TIPOS_EV).map(([k, x]) => `<button type="button" class="${k === w.tipo ? 'on' : ''}" data-cambiar-tipo="${k}" style="--c:${x.color}">${ICONO_EV[k]}${x.nombre}</button>`).join('')}</div>
     </div>
-    ${w.tipo === 'entrenamiento' ? '' : `<div class="rejilla-3 ev-cuando">
+    ${w.tipo !== 'pliegues' ? '' : `<div class="rejilla-3 ev-cuando">
       ${c('fecha', 'Fecha', 'type="date" required')}
       ${c('hora', 'Hora', 'type="time"')}
       ${c('duracion', 'Duración (min)', 'type="number" min="0" max="600"')}
