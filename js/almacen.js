@@ -3,7 +3,7 @@
 // escudos van cifrados al repositorio (cuentas.js) y se comparten entre
 // dispositivos y entrenadores. Los vídeos y las miniaturas de los cortes se
 // quedan siempre en el dispositivo.
-import * as nube from './cuentas.js?v=2026-12-04.10';
+import * as nube from './cuentas.js?v=2026-12-04.11';
 
 const NOMBRE = 'analisis-video';
 let dbp = null;

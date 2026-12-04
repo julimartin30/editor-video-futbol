@@ -1,17 +1,17 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.10';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.10';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.10';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.10';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.11';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.11';
+import { deducir as repoGitHub } from './github.js?v=2026-12-04.11';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.11';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.10';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.10';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.10';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.10';
+} from './ui.js?v=2026-12-04.11';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.11';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.11';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.11';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -112,8 +112,9 @@ async function cargarEquipo(eq) {
   ejercicios = ejs.filter((x) => x.equipoId === eq.id).map(completarEjercicio);
   semanas = new Map(sems.filter((x) => x.equipoId === eq.id).map((x) => [x.lunes, x]));
   // Pliegues de los otros equipos de la entidad: un jugador medido allí también tiene esa medición en su ficha.
-  plieguesEntidad = (await Promise.all(equiposEntidad().map((o) => almacen.todos('eventos', o.id).catch(() => []))))
-    .flat().filter((ev) => ev.tipo === 'pliegues' && ev.equipoId !== eq.id);
+  const deEntidad = (await Promise.all(equiposEntidad().map((o) => almacen.todos('eventos', o.id).catch(() => [])))).flat().filter((ev) => ev.equipoId !== eq.id);
+  plieguesEntidad = deEntidad.filter((ev) => ev.tipo === 'pliegues');
+  partidosEntidad = deEntidad.filter((ev) => ev.tipo === 'partido');
   mes = { y: ahora.getFullYear(), m: ahora.getMonth() };
   semanaVista = lunesDe(hoy());
 }
@@ -358,7 +359,26 @@ const enMovil = () => matchMedia('(max-width: 640px)').matches;
 // ---------------------------------------------------------------------------
 // Plantilla
 // ---------------------------------------------------------------------------
-let plieguesEntidad = [];
+let plieguesEntidad = [], partidosEntidad = [];
+/** Partidos ya jugados (de este equipo o de la entidad) a los que fue convocado el jugador, con sus minutos. */
+function partidosJug(jId) {
+  const h = hoy();
+  return [...eventos, ...partidosEntidad].filter((ev) => ev.tipo === 'partido' && ev.fecha <= h && ev.conv?.jugadores?.includes(jId))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha))
+    .map((ev) => ({ ev, min: num(ev.minutos?.[jId] ?? ''), eq: ev.equipoId !== E.id ? equiposEntidad().find((o) => o.id === ev.equipoId) : null }));
+}
+function htmlMinutosJug(jId) {
+  const l = partidosJug(jId);
+  if (!l.length) return '<h4 class="sec-t">Minutos</h4><p class="nota-vacia">Aún no ha sido convocado a ningún partido jugado.</p>';
+  const jugados = l.filter((x) => +x.min > 0), total = jugados.reduce((t, x) => t + +x.min, 0);
+  const dato = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`;
+  return `<h4 class="sec-t">Minutos</h4>
+    <div class="min-res">${dato(total + '′', 'Minutos totales')}${dato(jugados.length, 'Partidos jugados')}${dato(l.length, 'Convocatorias')}${dato(jugados.length ? Math.round(total / jugados.length) + '′' : '–', 'Media por partido')}</div>
+    <table class="tabla min-tabla"><tr><th>Fecha</th><th>Partido</th><th>Resultado</th><th>Minutos</th></tr>
+      ${l.map(({ ev, min, eq }) => `<tr><td>${fechaCorta(ev.fecha)} ${deIso(ev.fecha).getFullYear()}</td>
+        <td>${ev.jornada ? `<small>J${esc(ev.jornada)}</small> ` : ''}${ev.condicion === 'visitante' ? 'en ' : 'vs '}${esc(ev.rival || 'Rival')}${eq ? ` <small>(${esc(abrevEq(eq))})</small>` : ''}</td>
+        <td>${resultado(ev) || '–'}</td><td><b>${min !== '' ? min + '′' : '–'}</b></td></tr>`).join('')}</table>`;
+}
 function medidas(jId) {
   return [...eventos, ...plieguesEntidad].filter((ev) => ev.tipo === 'pliegues' && ev.medidas?.[jId] && (ev.medidas[jId].peso !== '' || ev.medidas[jId].pliegues !== ''))
     .sort((a, b) => b.fecha.localeCompare(a.fecha))
@@ -510,6 +530,7 @@ function abrirJugador(j) {
       <datalist id="tipos-lesion">${['Muscular', 'Rotura fibrilar', 'Contractura', 'Sobrecarga', 'Esguince', 'Ligamentosa', 'Tendinopatía', 'Fractura', 'Contusión', 'Meniscal', 'Pubalgia', 'Conmoción'].map((t) => `<option value="${t}">`).join('')}</datalist>
       ${hist.length ? `<h4 class="sec-t">Pliegues</h4><table class="tabla"><tr><th>Fecha</th><th>Peso</th><th>Σ pliegues</th></tr>
         ${hist.map((m) => `<tr><td>${fechaCorta(m.fecha)} ${deIso(m.fecha).getFullYear()}</td><td>${m.peso !== '' ? esc(m.peso) + ' kg' : '–'}</td><td>${m.pliegues !== '' ? esc(m.pliegues) + ' mm' : '–'}</td></tr>`).join('')}</table>` : ''}
+      ${nuevo ? '' : htmlMinutosJug(w.id)}
       ${nuevo ? '' : `<div class="cortes-jug">${htmlCortesJug(cortes)}</div>`}
       <div class="fila sep">
         ${nuevo ? '' : '<button type="button" class="btn peligro" data-baja>Quitar de la plantilla</button>'}

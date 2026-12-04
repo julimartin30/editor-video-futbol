@@ -1,10 +1,10 @@
 // Pasarela de acceso: inicio de sesión de entrenadores, «Mi cuenta», panel del
 // administrador (alta de entrenadores con usuario y contraseña), activación
 // inicial y la sección «Entrenadores con acceso» de cada equipo.
-import { esc } from './util.js?v=2026-12-04.10';
-import { abrirModal, cerrarModal, aviso } from './ui.js?v=2026-12-04.10';
-import * as nube from './cuentas.js?v=2026-12-04.10';
-import { deducir } from './github.js?v=2026-12-04.10';
+import { esc } from './util.js?v=2026-12-04.11';
+import { abrirModal, cerrarModal, aviso } from './ui.js?v=2026-12-04.11';
+import * as nube from './cuentas.js?v=2026-12-04.11';
+import { deducir } from './github.js?v=2026-12-04.11';
 
 const ROLES = { entrenador: 'Entrenador', admin: 'Administrador' };
 const urlApp = () => location.origin + location.pathname;
