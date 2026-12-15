@@ -1,19 +1,19 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.7';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.7';
-import { deducir as repoGitHub } from './github.js?v=2026-12-15.7';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.7';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.8';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.8';
+import { deducir as repoGitHub } from './github.js?v=2026-12-15.8';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.8';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-15.7';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.7';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.7';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.7';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.7';
-import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.7';
+} from './ui.js?v=2026-12-15.8';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.8';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.8';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.8';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.8';
+import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.8';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -1214,9 +1214,12 @@ const esPortero = (x) => x.j.pos === 'Portero';
 function textoConvocatoria(w) {
   const d = deIso(w.fecha);
   const dia = DIAS[(d.getDay() + 6) % 7];
-  const nombre = (x) => (x.j.nombre || 'Sin nombre').trim() + (x.fuera ? ` (${abrevEq(x.eq)})` : '');
-  const l = convocados(w);
-  const por = l.filter(esPortero).map(nombre), campo = l.filter((x) => !esPortero(x)).map(nombre);
+  // En entrenamientos, los que están en recuperación llevan «(rec)» (en vez del equipo) y van al final
+  const recs = new Set(w.tipo === 'entrenamiento' ? w.conv.rec || [] : []);
+  const nombre = (x) => (x.j.nombre || 'Sin nombre').trim() + (recs.has(x.j.id) ? ' (rec)' : x.fuera ? ` (${abrevEq(x.eq)})` : '');
+  const l = convocados(w), sanos = l.filter((x) => !recs.has(x.j.id));
+  const por = sanos.filter(esPortero).map(nombre);
+  const campo = [...sanos.filter((x) => !esPortero(x)), ...l.filter((x) => recs.has(x.j.id))].map(nombre);
   const c = w.conv, titulo = (c.titulo || '').trim() || tituloConvDefecto(w);
   const L = [];
   const bloque = (...xs) => { const ys = xs.filter(Boolean); if (ys.length) { if (L.length) L.push(''); L.push(...ys); } };
