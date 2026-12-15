@@ -1,19 +1,19 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.3';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.3';
-import { deducir as repoGitHub } from './github.js?v=2026-12-15.3';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.3';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.4';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.4';
+import { deducir as repoGitHub } from './github.js?v=2026-12-15.4';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.4';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-15.3';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.3';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.3';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.3';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.3';
-import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.3';
+} from './ui.js?v=2026-12-15.4';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.4';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.4';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.4';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.4';
+import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.4';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -1137,8 +1137,8 @@ function textoPlanSemanal(l) {
     L.push(`${evs.some((ev) => ev.tipo === 'partido') ? '🆚' : '▶️'} ${fecha}`);
     for (const ev of evs) {
       if (ev.tipo === 'partido') {
-        if (ev.hora) L.push(`- ⚽ ${horaCorta(ev.hora)}h`);
-        L.push(`- ${ev.jornada ? `Jornada ${ev.jornada} ` : ''}vs ${(ev.rival || 'Rival').trim()}`);
+        if (ev.hora) L.push(`- ⌚ ${horaCorta(ev.hora)}h`);
+        L.push(`- ⚽ ${ev.jornada ? `Jornada ${ev.jornada} ` : ''}vs ${(ev.rival || 'Rival').trim()}`);
         if (ev.condicion === 'visitante' && ev.lugar) L.push(`- 🏟️ ${ev.lugar}`);
       } else if (ev.tipo === 'entrenamiento') {
         // Una línea por actividad, cada una con su emoji y su hora (⚽ = inicio del entrenamiento), por orden de hora
