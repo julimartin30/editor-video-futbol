@@ -1,19 +1,19 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.5';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.5';
-import { deducir as repoGitHub } from './github.js?v=2026-12-15.5';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.5';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.6';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.6';
+import { deducir as repoGitHub } from './github.js?v=2026-12-15.6';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.6';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-15.5';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.5';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.5';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.5';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.5';
-import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.5';
+} from './ui.js?v=2026-12-15.6';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.6';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.6';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.6';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.6';
+import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.6';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -1327,7 +1327,7 @@ function completarEvento(ev) {
     for (const it of ev.ejercicios) it.fase ||= faseDe(ejercicio(it.ejercicioId));
     ordenarSesion(ev);
   }
-  if (ev.tipo === 'pliegues') { ev.titulo ??= ''; ev.medidas ??= {}; ev.extra ??= []; ev.manuales ??= []; ev.citas ??= {}; ev.fuera ??= []; }
+  if (ev.tipo === 'pliegues') { ev.titulo ??= ''; ev.medidas ??= {}; ev.extra ??= []; ev.manuales ??= []; ev.citas ??= {}; ev.fuera ??= []; ev.orden ??= []; }
   completarConv(ev);
   aplicarConv(ev);
   return ev;
@@ -1503,6 +1503,19 @@ function abrirEvento(ev, est = {}) {
       it.classList.add('on'); it.querySelector('.jug-card').classList.add('on');
       it.classList.toggle('rec', r.includes(id)); b.setAttribute('aria-pressed', r.includes(id));
       return contarConv();
+    }
+    if (b.dataset.plMover) {
+      // Intercambia el puesto con el vecino; las horas se quedan en su sitio, así que los dos cambian de hora
+      const ps = participantesPl(w), i = ps.findIndex((x) => x.id === b.dataset.plMover), j = i + +b.dataset.dir;
+      if (i < 0 || j < 0 || j >= ps.length) return;
+      const a = ps[i].id, c = ps[j].id;
+      w.orden = ps.map((x) => x.id);
+      [w.orden[i], w.orden[j]] = [w.orden[j], w.orden[i]];
+      const ha = w.citas[a], hc = w.citas[c];
+      if (hc) w.citas[a] = hc; else delete w.citas[a];
+      if (ha) w.citas[c] = ha; else delete w.citas[c];
+      pintar();
+      return box.querySelector(`[data-pl-mover="${a}"][data-dir="${b.dataset.dir}"]:not([disabled])`)?.focus();
     }
     if (b.dataset.plQuitar) {
       const id = b.dataset.plQuitar;
@@ -1691,7 +1704,10 @@ function participantesPl(w) {
   const propios = activos().filter((j) => !(w.fuera || []).includes(j.id)).map((j) => ({ id: j.id, j, quitar: true }));
   const otros = w.extra.map(jugConv).filter(Boolean).map((x) => ({ id: x.j.id, j: x.j, eq: x.eq, quitar: true }));
   const mano = w.manuales.map((m) => ({ id: m.id, j: { id: m.id, nombre: m.nombre }, manual: true, quitar: true }));
-  return [...propios, ...otros, ...mano];
+  const todos = [...propios, ...otros, ...mano];
+  // Orden elegido con las flechas; los que no estén en él, al final en su orden natural
+  const pos = new Map((w.orden || []).map((id, k) => [id, k]));
+  return todos.map((x, k) => [x, pos.has(x.id) ? pos.get(x.id) : 1e6 + k]).sort((a, b) => a[1] - b[1]).map(([x]) => x);
 }
 /** Jugadores con hora de citación, ordenados por hora. */
 function citadosPl(w) {
@@ -1724,12 +1740,12 @@ function htmlPlieguesEd(w, sel = {}) {
       </div>
     </details>
     ${ps.length ? `<table class="tabla medidas pl-tabla"><tr><th>Jugador</th><th>Citación</th><th>Peso (kg)</th><th>Σ pliegues (mm)</th><th></th></tr>
-      ${ps.map((x) => `<tr>
+      ${ps.map((x, k) => `<tr>
         <td><span class="med-jug">${avatarJug(x.j)}<span>${esc(x.j.nombre || 'Sin nombre')}${x.eq ? ` <small class="pl-eq">${esc(abrevEq(x.eq))}</small>` : ''}${x.manual ? ' <small class="pl-eq mano">a mano</small>' : ''}</span></span></td>
         <td data-l="Citación"><input type="time" data-cita="${x.id}" value="${esc(w.citas[x.id] || '')}" aria-label="Hora de citación de ${esc(x.j.nombre)}"></td>
         <td data-l="Peso (kg)"><input type="number" step="0.1" min="0" data-med="peso" data-jug="${x.id}" value="${esc(w.medidas[x.id]?.peso ?? '')}" aria-label="Peso"></td>
         <td data-l="Σ pliegues (mm)"><input type="number" step="0.1" min="0" data-med="pliegues" data-jug="${x.id}" value="${esc(w.medidas[x.id]?.pliegues ?? '')}" aria-label="Σ pliegues"></td>
-        <td>${x.quitar ? `<button type="button" class="btn icono peq" data-pl-quitar="${x.id}" title="Desconvocar de los pliegues" aria-label="Desconvocar">✕</button>` : ''}</td></tr>`).join('')}</table>`
+        <td class="pl-acc"><button type="button" class="btn icono peq" data-pl-mover="${x.id}" data-dir="-1" title="Subir en la lista" aria-label="Subir a ${esc(x.j.nombre)}" ${k === 0 ? 'disabled' : ''}>↑</button><button type="button" class="btn icono peq" data-pl-mover="${x.id}" data-dir="1" title="Bajar en la lista" aria-label="Bajar a ${esc(x.j.nombre)}" ${k === ps.length - 1 ? 'disabled' : ''}>↓</button>${x.quitar ? `<button type="button" class="btn icono peq" data-pl-quitar="${x.id}" title="Desconvocar de los pliegues" aria-label="Desconvocar">✕</button>` : ''}</td></tr>`).join('')}</table>`
       : '<div class="vacio peq">Sin jugadores</div>'}
     <p class="muted pl-ayuda">En la convocatoria salen los jugadores que tienen hora de citación.</p>
     <div class="pl-anadir">
