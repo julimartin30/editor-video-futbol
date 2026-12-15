@@ -1,19 +1,19 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.9';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.9';
-import { deducir as repoGitHub } from './github.js?v=2026-12-15.9';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.9';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.10';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.10';
+import { deducir as repoGitHub } from './github.js?v=2026-12-15.10';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.10';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-15.9';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.9';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.9';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.9';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.9';
-import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.9';
+} from './ui.js?v=2026-12-15.10';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.10';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.10';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.10';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.10';
+import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.10';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -1001,7 +1001,6 @@ function htmlMesPdf() {
   const delMes = eventos.filter((ev) => ev.fecha >= primero && ev.fecha <= ultimo);
   const n = (t) => delMes.filter((ev) => ev.tipo === t).length;
   const cuenta = [n('partido') && `${n('partido')} partido${n('partido') > 1 ? 's' : ''}`, n('entrenamiento') && `${n('entrenamiento')} entrenamiento${n('entrenamiento') > 1 ? 's' : ''}`, n('pliegues') && `${n('pliegues')} de pliegues`];
-  const tact = lunes.map((l) => [l, puntos(semanas.get(l)?.tactico)]).filter(([, ps]) => ps.length);
   return `<article class="hoja hoja-plan apaisada">
     ${cabHoja('Planificación<br>mensual', [`${MESES[m][0].toUpperCase() + MESES[m].slice(1)} ${y}`, ...cuenta])}
     <div class="pm-cal">
@@ -1012,9 +1011,6 @@ function htmlMesPdf() {
       }).join('')}`).join('')}
     </div>
     <div class="pm-ley">${Object.values(TIPOS_EV).map((t) => `<span style="--c:${t.color}">${t.nombre}</span>`).join('')}</div>
-    ${tact.length ? `<section class="hj-sec pm-tact"><h2 class="hj-h">Contenidos tácticos</h2>
-      <div class="pm-tact-l">${tact.map(([l, ps]) => `<div><h3>S${semanaIso(l)} <span>${fechaCorta(l)} – ${fechaCorta(sumarDias(l, 6))}</span></h3><ul class="pl-lista">${ps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
-    </section>` : ''}
     ${pieHoja()}
   </article>`;
 }
