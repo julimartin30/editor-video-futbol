@@ -835,3 +835,9 @@ body.pzv-completa-on #btn-mas { display: none; }
 .btn-wa svg { width: 18px; height: 18px; }
 .plan-wa > p { margin: 0 0 8px; }
 @media (max-width: 900px) { .cal-wa svg { width: 18px; height: 18px; } .cal-wa { padding: 4px 0; } }
+.ses-extras { display: flex; flex-wrap: wrap; gap: 8px; }
+.ses-extra { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border: 1.5px solid var(--raya); border-radius: var(--radio); background: var(--pista-alta); cursor: pointer; font: 700 15px var(--estrecha); }
+.ses-extra.on { border-color: var(--pintura); }
+.ses-extra input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--marcador); margin: 0; }
+.ses-extra input[type=time] { width: 120px; padding: 4px 6px; }
+.ses-extra input[type=time]:disabled { opacity: .45; }

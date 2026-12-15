@@ -1,19 +1,19 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.1';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.1';
-import { deducir as repoGitHub } from './github.js?v=2026-12-15.1';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.1';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.2';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.2';
+import { deducir as repoGitHub } from './github.js?v=2026-12-15.2';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.2';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-15.1';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.1';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.1';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.1';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.1';
-import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.1';
+} from './ui.js?v=2026-12-15.2';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.2';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.2';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.2';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.2';
+import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.2';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -932,7 +932,7 @@ function htmlHoja(w) {
   const hs = horarios(w);
   const total = minutosSesion(w);
   const fin = aMin(w.hora) != null && total ? aHora(aMin(w.hora) + total) : '';
-  const meta = [largo, w.hora ? (fin ? `${w.hora} – ${fin}` : w.hora) : '', w.lugar].filter(Boolean).map(esc).join('<i></i>');
+  const meta = [largo, w.hora ? (fin ? `${w.hora} – ${fin}` : w.hora) : '', w.lugar, extrasTexto(w, ' · ')].filter(Boolean).map(esc).join('<i></i>');
   const fases = FASES.map((fase) => {
     const its = w.ejercicios.map((it, i) => [it, i]).filter(([it]) => it.fase === fase);
     if (!its.length) return '';
@@ -1112,6 +1112,17 @@ const citacionPorDefecto = (ev) => { const m = aMin(ev.hora); return m == null ?
 const horaCorta = (h) => (h || '').replace(/^0(\d)/, '$1');
 const ICONO_WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8a9.2 9.2 0 0 0-7.9 13.9L2.9 21.2l4.6-1.2A9.2 9.2 0 1 0 12 2.8z" fill="#25d366"/><path d="M9.1 7.6c-.3 0-.7.1-1 .5-.3.4-.9 1-.9 2.3s.9 2.5 1 2.7c.1.2 1.8 2.9 4.5 3.9 2.2.9 2.7.7 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2l-.5-.3-1.8-.9c-.2-.1-.4-.1-.6.1l-.8 1c-.2.2-.3.2-.6.1a6.9 6.9 0 0 1-3.4-3c-.1-.2 0-.4.1-.5l.5-.6.3-.5v-.5l-.8-2c-.2-.5-.4-.5-.6-.5z" fill="#fff"/></svg>';
 
+// Actividades que se añaden a un entrenamiento (casilla + hora opcional)
+const EXTRAS_SES = [['gym', 'Gym', '🏋️'], ['video', 'Vídeo', '🎥']];
+/** { gym: '17:30', video: '' } — clave presente = marcada. Acepta la antigua «Nota en el plan semanal». */
+function extrasSes(ev) {
+  const x = { ...(ev.extras || {}) }, n = ev.planNota || '';
+  if (/gym/i.test(n)) x.gym ??= '';
+  if (/v[ií]deo/i.test(n)) x.video ??= '';
+  return x;
+}
+const extrasTexto = (ev, sep = ', ') => { const x = extrasSes(ev); return EXTRAS_SES.filter(([k]) => k in x).map(([k, n]) => `+${n.toLowerCase()}${x[k] ? ` ${horaCorta(x[k])}h` : ''}`).join(sep); };
+
 /** Texto del plan de la semana (lunes `l`) para compartir por WhatsApp. */
 function textoPlanSemanal(l) {
   const L = [`*Plan Semanal ${E.nombre}*`, ''];
@@ -1130,7 +1141,7 @@ function textoPlanSemanal(l) {
         L.push(`- ${ev.jornada ? `Jornada ${ev.jornada} ` : ''}vs ${(ev.rival || 'Rival').trim()}`);
         if (ev.condicion === 'visitante' && ev.lugar) L.push(`- 🏟️ ${ev.lugar}`);
       } else if (ev.tipo === 'entrenamiento') {
-        const nota = (ev.planNota || '').trim().replace(/^\((.*)\)$/, '$1');
+        const nota = extrasTexto(ev);
         if (ev.hora) L.push(`- ⌚ ${horaCorta(ev.hora)}h${nota ? ` (${nota})` : ''}`);
         else if (nota) L.push(`- ${nota}`);
         if (ev.lugar) L.push(`- 🏟️ ${ev.lugar}`);
@@ -1221,7 +1232,8 @@ function textoConvocatoria(w) {
     const mesN = MESES[d.getMonth()];
     bloque(titulo);
     bloque(`🗓 ${dia}, ${d.getDate()} de ${mesN[0].toUpperCase() + mesN.slice(1)}`, w.lugar && `🏟️ Pabellón: ${w.lugar}`,
-      c.citacion && `⌚ Citación: ${c.citacion} h.`);
+      c.citacion && `⌚ Citación: ${c.citacion} h.`,
+      ...EXTRAS_SES.filter(([k]) => k in extrasSes(w)).map(([k, n, ic]) => `${ic} ${n}${extrasSes(w)[k] ? `: ${extrasSes(w)[k]} h.` : ''}`));
     bloque(por.length && `🥅 ${por.join(' / ')}`);
     bloque(...campo);
     bloque(TEXTO_CONV.entrenamiento);
@@ -1265,10 +1277,8 @@ function htmlConvEd(w, sel) {
         <label class="campo"><span>Citación</span><input type="time" data-c="citacion" value="${esc(c.citacion)}"></label>
         ${e('lugar', 'Instalación', 'maxlength="80"')}
       </div>
-      <div class="rejilla-3">
-        <label class="campo span-2"><span>Encabezado</span><input data-c="titulo" value="${esc(c.titulo)}" maxlength="120" placeholder="${esc(tituloConvDefecto(w))}"></label>
-        <label class="campo"><span>Nota en el plan semanal</span><input data-e="planNota" value="${esc(w.planNota || '')}" maxlength="40" placeholder="+gym"></label>
-      </div>`
+      <label class="campo"><span>Encabezado</span><input data-c="titulo" value="${esc(c.titulo)}" maxlength="120" placeholder="${esc(tituloConvDefecto(w))}"></label>
+        <div class="campo"><span>Además</span><div class="ses-extras">${EXTRAS_SES.map(([k, n, ic]) => { const on = k in (w.extras || {}); return `<label class="ses-extra${on ? ' on' : ''}"><input type="checkbox" data-extra="${k}" ${on ? 'checked' : ''}><span>${ic} ${n}</span><input type="time" data-extra-hora="${k}" value="${esc(w.extras?.[k] || '')}" ${on ? '' : 'disabled'} aria-label="Hora de ${n.toLowerCase()}"></label>`; }).join('')}</div></div>`
     : `<div class="rejilla-3">
       <label class="campo"><span>Citación</span><input type="time" data-c="citacion" value="${esc(c.citacion)}"></label>
       <label class="campo span-2"><span>Encabezado</span><input data-c="titulo" value="${esc(c.titulo)}" maxlength="120" placeholder="${esc(tituloConvDefecto(w))}"></label>
@@ -1309,6 +1319,7 @@ function completarEvento(ev) {
   if (ev.tipo === 'partido') { ev.rival ??= ''; ev.condicion ??= 'local'; ev.competicion ??= ''; ev.jornada ??= ''; ev.golesFavor ??= ''; ev.golesContra ??= ''; ev.minutos ??= {}; }
   if (ev.tipo === 'entrenamiento') {
     ev.titulo ??= ''; ev.ejercicios ??= []; ev.objGeneral ??= ''; ev.objEspecificos ??= '';
+    ev.extras = extrasSes(ev); delete ev.planNota;
     ev.nJugadores ??= ''; ev.nPorteros ??= ''; ev.rec ??= '';
     for (const it of ev.ejercicios) it.fase ||= faseDe(ejercicio(it.ejercicioId));
     ordenarSesion(ev);
@@ -1386,6 +1397,8 @@ function abrirEvento(ev, est = {}) {
     } else if (t.dataset.si) {
       w.ejercicios[+t.closest('[data-i]').dataset.i].duracion = num(t.value);
       actualizarTotales();
+    } else if (t.dataset.extraHora) {
+      if (t.dataset.extraHora in w.extras) w.extras[t.dataset.extraHora] = t.value;
     } else if (t.dataset.min) {
       w.minutos[t.dataset.min] = num(t.value);
       $('#pp-total').textContent = convocados(w).reduce((s, x) => s + (+w.minutos[x.j.id] || 0), 0) + '′';
@@ -1423,6 +1436,12 @@ function abrirEvento(ev, est = {}) {
     if (e.key === 'Enter' && e.target.matches('[data-pl-mano]')) { e.preventDefault(); box.querySelector('[data-acc=pl-mano]').click(); }
   });
   box.addEventListener('change', async (e) => {
+    if (e.target.dataset.extra) {
+      const k = e.target.dataset.extra, hora = box.querySelector(`[data-extra-hora="${k}"]`);
+      if (e.target.checked) { w.extras[k] = hora.value || ''; hora.disabled = false; hora.focus(); } else { delete w.extras[k]; hora.disabled = true; }
+      e.target.closest('.ses-extra').classList.toggle('on', e.target.checked);
+      return;
+    }
     if (e.target.matches('[data-min-pdf]') && e.target.files[0]) {
       const archivo = e.target.files[0]; e.target.value = '';
       // Candidatos: los convocados y el resto de la plantilla (los que tengan minutos y no estén convocados se convocan)
