@@ -3,10 +3,10 @@
 // redibuja, el SVG se pasa a un <canvas> y su vídeo se graba con MediaRecorder,
 // con la voz del micrófono si se activa. Así funciona igual en ordenador, tablet
 // y móvil. Los clips se guardan en el dispositivo (como los vídeos de los análisis).
-import { editorPizarra } from './pizarra.js?v=2026-12-15.4';
-import { almacen } from './almacen.js?v=2026-12-15.4';
-import { esc, uid } from './util.js?v=2026-12-15.4';
-import { abrirModal, cerrarModal, aviso } from './ui.js?v=2026-12-15.4';
+import { editorPizarra } from './pizarra.js?v=2026-12-15.5';
+import { almacen } from './almacen.js?v=2026-12-15.5';
+import { esc, uid } from './util.js?v=2026-12-15.5';
+import { abrirModal, cerrarModal, aviso } from './ui.js?v=2026-12-15.5';
 
 const ANCHO = 1680, ALTO = 880; // 4 px por unidad de la pista (420 × 220)
 const claveDibujo = (eqId) => `pizarra:${eqId}`;

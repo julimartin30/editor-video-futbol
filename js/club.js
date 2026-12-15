@@ -1,19 +1,19 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.4';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.4';
-import { deducir as repoGitHub } from './github.js?v=2026-12-15.4';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.4';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.5';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.5';
+import { deducir as repoGitHub } from './github.js?v=2026-12-15.5';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.5';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-15.4';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.4';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.4';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.4';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.4';
-import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.4';
+} from './ui.js?v=2026-12-15.5';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.5';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.5';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.5';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.5';
+import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.5';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -1125,7 +1125,7 @@ const extrasTexto = (ev, sep = ', ') => { const x = extrasSes(ev); return EXTRAS
 
 /** Texto del plan de la semana (lunes `l`) para compartir por WhatsApp. */
 function textoPlanSemanal(l) {
-  const L = [`*Plan Semanal ${E.nombre}*`, ''];
+  const L = [`*Plan Semanal ${E.nombre.toLocaleUpperCase('es-ES')} (S${semanaIso(l)})*`, ''];
   for (let i = 0; i < 7; i++) {
     const f = sumarDias(l, i), d = deIso(f);
     const fecha = `${DIAS[i]} ${d.getDate()} de ${MESES[d.getMonth()]}`;
