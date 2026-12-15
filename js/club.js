@@ -1,19 +1,19 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-04.17';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-04.17';
-import { deducir as repoGitHub } from './github.js?v=2026-12-04.17';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-04.17';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.1';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.1';
+import { deducir as repoGitHub } from './github.js?v=2026-12-15.1';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.1';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-04.17';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-04.17';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-04.17';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-04.17';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-04.17';
-import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-04.17';
+} from './ui.js?v=2026-12-15.1';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.1';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.1';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.1';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.1';
+import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.1';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -352,7 +352,8 @@ function htmlCalendario() {
       <div class="cal-dsem cal-esq"></div>
       ${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<div class="cal-dsem">${d}</div>`).join('')}
       ${lunes.map((l) => `
-        <button type="button" class="cal-semana${semanaConInfo(semanas.get(l)) ? ' con-info' : ''}" data-semana="${l}" title="Ver la semana ${semanaIso(l)}">S${semanaIso(l)}</button>
+        <div class="cal-semcol"><button type="button" class="cal-semana${semanaConInfo(semanas.get(l)) ? ' con-info' : ''}" data-semana="${l}" title="Ver la semana ${semanaIso(l)}">S${semanaIso(l)}</button>
+          <button type="button" class="cal-wa" data-wa-sem="${l}" title="Plan de la semana ${semanaIso(l)} para WhatsApp" aria-label="Plan de la semana ${semanaIso(l)} para WhatsApp">${ICONO_WA}</button></div>
         ${[0, 1, 2, 3, 4, 5, 6].map((i) => {
           const f = sumarDias(l, i);
           return `<div class="cal-dia${f < primero || f > ultimo ? ' fuera' : ''}${f === h ? ' hoy' : ''}" data-fecha="${f}">
@@ -673,6 +674,7 @@ function htmlSemana() {
         <button type="button" class="btn icono" data-semnav="1" title="Semana siguiente">›</button>
       </div>
       <span class="espacio"></span>
+      <button type="button" class="btn btn-wa" data-wa-sem="${l}" title="Plan semanal para WhatsApp">${ICONO_WA}<span>Plan</span></button>
       <button type="button" class="btn" data-exportar="semana" title="Exportar la semana a PDF">PDF</button>
       ${conInfo.length ? `<select data-sem-ir aria-label="Ir a una semana"><option value="">Semanas planificadas…</option>
         ${conInfo.map((x) => `<option value="${x.lunes}" ${x.lunes === l ? 'selected' : ''}>S${semanaIso(x.lunes)} · ${fechaCorta(x.lunes)}${puntos(x.tactico)[0] ? ' · ' + esc(puntos(x.tactico)[0].slice(0, 40)) : ''}</option>`).join('')}</select>` : ''}
@@ -1108,6 +1110,66 @@ const equiposEntidad = () => (claveEnt(E?.entidad) ? equipos.filter((x) => x.id 
 const jugadoresEntidad = () => equiposEntidad().flatMap((eq) => (eq.jugadores || []).filter((j) => !j.baja).map((j) => ({ j, eq, abrev: abrevEq(eq) })));
 const citacionPorDefecto = (ev) => { const m = aMin(ev.hora); return m == null ? '' : aHora(Math.max(0, m - (ev.tipo === 'partido' ? 90 : 0))); };
 const horaCorta = (h) => (h || '').replace(/^0(\d)/, '$1');
+const ICONO_WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8a9.2 9.2 0 0 0-7.9 13.9L2.9 21.2l4.6-1.2A9.2 9.2 0 1 0 12 2.8z" fill="#25d366"/><path d="M9.1 7.6c-.3 0-.7.1-1 .5-.3.4-.9 1-.9 2.3s.9 2.5 1 2.7c.1.2 1.8 2.9 4.5 3.9 2.2.9 2.7.7 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2l-.5-.3-1.8-.9c-.2-.1-.4-.1-.6.1l-.8 1c-.2.2-.3.2-.6.1a6.9 6.9 0 0 1-3.4-3c-.1-.2 0-.4.1-.5l.5-.6.3-.5v-.5l-.8-2c-.2-.5-.4-.5-.6-.5z" fill="#fff"/></svg>';
+
+/** Texto del plan de la semana (lunes `l`) para compartir por WhatsApp. */
+function textoPlanSemanal(l) {
+  const L = [`*Plan Semanal ${E.nombre}*`, ''];
+  for (let i = 0; i < 7; i++) {
+    const f = sumarDias(l, i), d = deIso(f);
+    const fecha = `${DIAS[i]} ${d.getDate()} de ${MESES[d.getMonth()]}`;
+    const evs = eventosDe(f);
+    if (!evs.length) {
+      if (i < 5) L.push(`⏸️ ${fecha}`, '- descanso'); // el fin de semana sin eventos no se pone
+      continue;
+    }
+    L.push(`${evs.some((ev) => ev.tipo === 'partido') ? '🆚' : '▶️'} ${fecha}`);
+    for (const ev of evs) {
+      if (ev.tipo === 'partido') {
+        if (ev.hora) L.push(`- ${horaCorta(ev.hora)} h`);
+        L.push(`- ${ev.jornada ? `Jornada ${ev.jornada} ` : ''}vs ${(ev.rival || 'Rival').trim()}`);
+        if (ev.condicion === 'visitante' && ev.lugar) L.push(`- 🏟️ ${ev.lugar}`);
+      } else if (ev.tipo === 'entrenamiento') {
+        const nota = (ev.planNota || '').trim().replace(/^\((.*)\)$/, '$1');
+        if (ev.hora) L.push(`- ⌚ ${horaCorta(ev.hora)}h${nota ? ` (${nota})` : ''}`);
+        else if (nota) L.push(`- ${nota}`);
+        if (ev.lugar) L.push(`- 🏟️ ${ev.lugar}`);
+      } else {
+        L.push(`- 📏 ${tituloEv(ev)}${ev.hora ? ` ${horaCorta(ev.hora)}h` : ''}`);
+        if (ev.lugar) L.push(`- 🏟️ ${ev.lugar}`);
+      }
+    }
+  }
+  return L.join('\n');
+}
+
+function abrirPlanWhatsApp(l) {
+  const t = textoPlanSemanal(l);
+  const caja = abrirModal(`<div class="plan-wa">
+    <div class="hoja-acc">
+      <h3 class="conv-t">Plan semanal · S${semanaIso(l)}</h3>
+      <span class="espacio"></span>
+      <button type="button" class="btn" data-p="copiar">Copiar</button>
+      ${navigator.share ? '<button type="button" class="btn" data-p="compartir">Compartir</button>' : ''}
+      <a class="btn prim" id="plan-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}">WhatsApp</a>
+      <button type="button" class="btn" data-p="x">Cerrar</button>
+    </div>
+    <p class="muted">${fechaCorta(l)} – ${fechaCorta(sumarDias(l, 6))}. Puedes retocar el texto antes de enviarlo.</p>
+    <textarea id="plan-txt" class="conv-txt" rows="22" spellcheck="false" aria-label="Texto del plan semanal">${esc(t)}</textarea>
+  </div>`);
+  caja.classList.add('ancha');
+  const txt = caja.querySelector('#plan-txt');
+  txt.addEventListener('input', () => { caja.querySelector('#plan-wa').href = `https://wa.me/?text=${encodeURIComponent(txt.value)}`; });
+  caja.addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-p]')?.dataset.p;
+    if (a === 'x') cerrarModal();
+    if (a === 'copiar') {
+      try { await navigator.clipboard.writeText(txt.value); } catch { txt.select(); document.execCommand('copy'); }
+      aviso('Texto copiado');
+    }
+    if (a === 'compartir') navigator.share({ text: txt.value }).catch(() => {});
+  });
+}
 const tituloConvDefecto = (w) => (w.tipo === 'partido'
   ? [w.jornada ? `Jornada ${w.jornada}` : '', w.competicion, E.nombre].filter(Boolean).join(' ')
   : `Entrenamiento ${E.nombre}`);
@@ -1203,7 +1265,10 @@ function htmlConvEd(w, sel) {
         <label class="campo"><span>Citación</span><input type="time" data-c="citacion" value="${esc(c.citacion)}"></label>
         ${e('lugar', 'Instalación', 'maxlength="80"')}
       </div>
-      <label class="campo"><span>Encabezado</span><input data-c="titulo" value="${esc(c.titulo)}" maxlength="120" placeholder="${esc(tituloConvDefecto(w))}"></label>`
+      <div class="rejilla-3">
+        <label class="campo span-2"><span>Encabezado</span><input data-c="titulo" value="${esc(c.titulo)}" maxlength="120" placeholder="${esc(tituloConvDefecto(w))}"></label>
+        <label class="campo"><span>Nota en el plan semanal</span><input data-e="planNota" value="${esc(w.planNota || '')}" maxlength="40" placeholder="+gym"></label>
+      </div>`
     : `<div class="rejilla-3">
       <label class="campo"><span>Citación</span><input type="time" data-c="citacion" value="${esc(c.citacion)}"></label>
       <label class="campo span-2"><span>Encabezado</span><input data-c="titulo" value="${esc(c.titulo)}" maxlength="120" placeholder="${esc(tituloConvDefecto(w))}"></label>
@@ -1248,7 +1313,7 @@ function completarEvento(ev) {
     for (const it of ev.ejercicios) it.fase ||= faseDe(ejercicio(it.ejercicioId));
     ordenarSesion(ev);
   }
-  if (ev.tipo === 'pliegues') { ev.titulo ??= ''; ev.medidas ??= {}; ev.extra ??= []; ev.manuales ??= []; ev.citas ??= {}; }
+  if (ev.tipo === 'pliegues') { ev.titulo ??= ''; ev.medidas ??= {}; ev.extra ??= []; ev.manuales ??= []; ev.citas ??= {}; ev.fuera ??= []; }
   completarConv(ev);
   aplicarConv(ev);
   return ev;
@@ -1376,7 +1441,11 @@ function abrirEvento(ev, est = {}) {
       const falta = convocados(w).filter((x) => r.minutos[x.j.id] == null).map((x) => x.j.nombre || 'Sin nombre');
       return aviso(`Minutos cargados de ${ids.length} jugador${ids.length > 1 ? 'es' : ''}` + (falta.length ? `. Sin encontrar: ${falta.join(', ')}` : ''));
     }
-    if (e.target.dataset.plOtro != null && e.target.value) { w.extra.push(e.target.value); return pintar(); }
+    if (e.target.dataset.plOtro != null && e.target.value) {
+      const id = e.target.value;
+      if (w.fuera.includes(id)) w.fuera = w.fuera.filter((x) => x !== id); else w.extra.push(id);
+      return pintar();
+    }
     if (e.target.dataset.convOtro != null && e.target.value) { w.conv.jugadores.push(e.target.value); contarConv(); return pintar(); }
     if (e.target.dataset.selk != null) { sel.tipo = e.target.value; $('#sel-res').innerHTML = htmlResultadosSel(sel); }
   });
@@ -1415,8 +1484,11 @@ function abrirEvento(ev, est = {}) {
     }
     if (b.dataset.plQuitar) {
       const id = b.dataset.plQuitar;
+      const m = w.medidas[id];
+      if (m && (m.peso !== '' || m.pliegues !== '') && !confirm('Este jugador ya tiene medidas en estos pliegues. ¿Quitarlo y borrar sus medidas?')) return;
       w.extra = w.extra.filter((x) => x !== id);
       w.manuales = w.manuales.filter((x) => x.id !== id);
+      if (activos().some((j) => j.id === id) && !w.fuera.includes(id)) w.fuera.push(id); // jugador del equipo: queda desconvocado
       delete w.medidas[id]; delete w.citas[id];
       return pintar();
     }
@@ -1593,7 +1665,8 @@ function htmlSesionEd(w, sel) {
 // hora de citación de cada uno y sus medidas
 // ---------------------------------------------------------------------------
 function participantesPl(w) {
-  const propios = activos().map((j) => ({ id: j.id, j }));
+  // Jugadores del equipo, salvo los desconvocados (w.fuera)
+  const propios = activos().filter((j) => !(w.fuera || []).includes(j.id)).map((j) => ({ id: j.id, j, quitar: true }));
   const otros = w.extra.map(jugConv).filter(Boolean).map((x) => ({ id: x.j.id, j: x.j, eq: x.eq, quitar: true }));
   const mano = w.manuales.map((m) => ({ id: m.id, j: { id: m.id, nombre: m.nombre }, manual: true, quitar: true }));
   return [...propios, ...otros, ...mano];
@@ -1608,7 +1681,9 @@ function htmlPlieguesEd(w, sel = {}) {
   const rp = sel.rep || { desde: w.hora || '', cada: 10, turno: 2 };
   const ps = participantesPl(w);
   const usados = new Set(ps.map((x) => x.id));
+  const desconv = activos().filter((j) => w.fuera.includes(j.id)).sort(ordenDorsal);
   const otros = equiposEntidad().map((eq) => [eq, (eq.jugadores || []).filter((j) => !j.baja && !usados.has(j.id)).sort(ordenDorsal)]).filter(([, l]) => l.length);
+  if (desconv.length) otros.unshift([{ nombre: `${E.nombre} (desconvocados)` }, desconv]);
   const nCit = ps.filter((x) => w.citas[x.id]).length;
   return `
     <div class="pl-cab">
@@ -1632,11 +1707,11 @@ function htmlPlieguesEd(w, sel = {}) {
         <td data-l="Citación"><input type="time" data-cita="${x.id}" value="${esc(w.citas[x.id] || '')}" aria-label="Hora de citación de ${esc(x.j.nombre)}"></td>
         <td data-l="Peso (kg)"><input type="number" step="0.1" min="0" data-med="peso" data-jug="${x.id}" value="${esc(w.medidas[x.id]?.peso ?? '')}" aria-label="Peso"></td>
         <td data-l="Σ pliegues (mm)"><input type="number" step="0.1" min="0" data-med="pliegues" data-jug="${x.id}" value="${esc(w.medidas[x.id]?.pliegues ?? '')}" aria-label="Σ pliegues"></td>
-        <td>${x.quitar ? `<button type="button" class="btn icono peq" data-pl-quitar="${x.id}" title="Quitar de los pliegues" aria-label="Quitar">✕</button>` : ''}</td></tr>`).join('')}</table>`
+        <td>${x.quitar ? `<button type="button" class="btn icono peq" data-pl-quitar="${x.id}" title="Desconvocar de los pliegues" aria-label="Desconvocar">✕</button>` : ''}</td></tr>`).join('')}</table>`
       : '<div class="vacio peq">Sin jugadores</div>'}
     <p class="muted pl-ayuda">En la convocatoria salen los jugadores que tienen hora de citación.</p>
     <div class="pl-anadir">
-      ${otros.length ? `<label class="campo"><span>Jugador de otro equipo</span><select data-pl-otro><option value="">＋ Añadir…</option>
+      ${otros.length ? `<label class="campo"><span>${desconv.length ? 'Volver a convocar o añadir de otro equipo' : 'Jugador de otro equipo'}</span><select data-pl-otro><option value="">＋ Añadir…</option>
         ${otros.map(([eq, l]) => `<optgroup label="${esc(eq.nombre)}">${l.map((j) => `<option value="${j.id}">${esc(j.nombre || 'Sin nombre')}</option>`).join('')}</optgroup>`).join('')}</select></label>` : ''}
       <label class="campo"><span>Jugador a mano</span><span class="pl-mano"><input data-pl-mano maxlength="80" placeholder="Nombre y apellidos"><button type="button" class="btn" data-acc="pl-mano">Añadir</button></span></label>
     </div>`;
@@ -1825,6 +1900,7 @@ vistaEl.addEventListener('click', (e) => {
     else { const d = new Date(mes.y, mes.m + +b.dataset.cal, 1); mes = { y: d.getFullYear(), m: d.getMonth() }; }
     return pintarVista();
   }
+  if (b.dataset.waSem) return abrirPlanWhatsApp(b.dataset.waSem);
   if (b.dataset.semana) { semanaVista = b.dataset.semana; return ir(E.id, 'semanas'); }
   if (b.dataset.semnav) {
     semanaVista = b.dataset.semnav === 'hoy' ? lunesDe(hoy()) : sumarDias(semanaVista, 7 * +b.dataset.semnav);

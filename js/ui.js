@@ -1,5 +1,5 @@
 // Piezas de interfaz compartidas por la gestión del equipo y el editor de vídeo.
-import { $, esc } from './util.js?v=2026-12-04.17';
+import { $, esc } from './util.js?v=2026-12-15.1';
 
 // ---------------------------------------------------------------------------
 // Ventana modal

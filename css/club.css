@@ -824,3 +824,14 @@ body.pzv-completa-on #btn-mas { display: none; }
   .pzv-acc { grid-column: 1 / -1; justify-content: flex-start; }
   .pzv .pz-lienzo .pista-ej { max-height: none; }
 }
+
+/* ---------- Calendario: columna de la semana con el plan para WhatsApp ---------- */
+.cal-semcol { display: flex; flex-direction: column; min-width: 0; background: var(--pista); border-right: 2px solid var(--pintura); }
+.cal-semcol .cal-semana { flex: 1; border-right: 0; min-height: 0; }
+.cal-wa { display: grid; place-items: center; padding: 6px 0; border: 0; background: none; cursor: pointer; }
+.cal-wa svg { width: 22px; height: 22px; }
+.cal-wa:hover { background: var(--pista-clara); }
+.btn-wa { display: inline-flex; align-items: center; gap: 6px; }
+.btn-wa svg { width: 18px; height: 18px; }
+.plan-wa > p { margin: 0 0 8px; }
+@media (max-width: 900px) { .cal-wa svg { width: 18px; height: 18px; } .cal-wa { padding: 4px 0; } }
