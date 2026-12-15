@@ -1,19 +1,19 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.6';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.6';
-import { deducir as repoGitHub } from './github.js?v=2026-12-15.6';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.6';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.7';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.7';
+import { deducir as repoGitHub } from './github.js?v=2026-12-15.7';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.7';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-15.6';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.6';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.6';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.6';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.6';
-import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.6';
+} from './ui.js?v=2026-12-15.7';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.7';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.7';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.7';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.7';
+import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.7';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -1280,8 +1280,7 @@ function htmlConvEd(w, sel) {
         <label class="campo"><span>Citación</span><input type="time" data-c="citacion" value="${esc(c.citacion)}"></label>
         ${e('lugar', 'Instalación', 'maxlength="80"')}
       </div>
-      <label class="campo"><span>Encabezado</span><input data-c="titulo" value="${esc(c.titulo)}" maxlength="120" placeholder="${esc(tituloConvDefecto(w))}"></label>
-        <div class="campo"><span>Además</span><div class="ses-extras">${EXTRAS_SES.map(([k, n, ic]) => { const on = k in (w.extras || {}); return `<label class="ses-extra${on ? ' on' : ''}"><input type="checkbox" data-extra="${k}" ${on ? 'checked' : ''}><span>${ic} ${n}</span><input type="time" data-extra-hora="${k}" value="${esc(w.extras?.[k] || '')}" ${on ? '' : 'disabled'} aria-label="Hora de ${n.toLowerCase()}"></label>`; }).join('')}</div></div>`
+      <div class="campo"><span>Además</span><div class="ses-extras">${EXTRAS_SES.map(([k, n, ic]) => { const on = k in (w.extras || {}); return `<label class="ses-extra${on ? ' on' : ''}"><input type="checkbox" data-extra="${k}" ${on ? 'checked' : ''}><span>${ic} ${n}</span><input type="time" data-extra-hora="${k}" value="${esc(w.extras?.[k] || '')}" ${on ? '' : 'disabled'} aria-label="Hora de ${n.toLowerCase()}"></label>`; }).join('')}</div></div>`
     : `<div class="rejilla-3">
       <label class="campo"><span>Citación</span><input type="time" data-c="citacion" value="${esc(c.citacion)}"></label>
       <label class="campo span-2"><span>Encabezado</span><input data-c="titulo" value="${esc(c.titulo)}" maxlength="120" placeholder="${esc(tituloConvDefecto(w))}"></label>
