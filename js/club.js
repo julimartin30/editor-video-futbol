@@ -1,19 +1,19 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.2';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.2';
-import { deducir as repoGitHub } from './github.js?v=2026-12-15.2';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.2';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.3';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.3';
+import { deducir as repoGitHub } from './github.js?v=2026-12-15.3';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.3';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-15.2';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.2';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.2';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.2';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.2';
-import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.2';
+} from './ui.js?v=2026-12-15.3';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.3';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.3';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.3';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.3';
+import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.3';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -1137,13 +1137,16 @@ function textoPlanSemanal(l) {
     L.push(`${evs.some((ev) => ev.tipo === 'partido') ? '🆚' : '▶️'} ${fecha}`);
     for (const ev of evs) {
       if (ev.tipo === 'partido') {
-        if (ev.hora) L.push(`- ${horaCorta(ev.hora)} h`);
+        if (ev.hora) L.push(`- ⚽ ${horaCorta(ev.hora)}h`);
         L.push(`- ${ev.jornada ? `Jornada ${ev.jornada} ` : ''}vs ${(ev.rival || 'Rival').trim()}`);
         if (ev.condicion === 'visitante' && ev.lugar) L.push(`- 🏟️ ${ev.lugar}`);
       } else if (ev.tipo === 'entrenamiento') {
-        const nota = extrasTexto(ev);
-        if (ev.hora) L.push(`- ⌚ ${horaCorta(ev.hora)}h${nota ? ` (${nota})` : ''}`);
-        else if (nota) L.push(`- ${nota}`);
+        // Una línea por actividad, cada una con su emoji y su hora (⚽ = inicio del entrenamiento), por orden de hora
+        const x = extrasSes(ev);
+        const acts = [[ev.hora || '', `⚽ ${ev.hora ? horaCorta(ev.hora) + 'h' : 'Entrenamiento'}`],
+          ...EXTRAS_SES.filter(([k]) => k in x).map(([k, n, ic]) => [x[k], `${ic} ${n}${x[k] ? ` ${horaCorta(x[k])}h` : ''}`])];
+        acts.sort((a, b) => (a[0] || '99') .localeCompare(b[0] || '99'));
+        for (const [, t] of acts) L.push(`- ${t}`);
         if (ev.lugar) L.push(`- 🏟️ ${ev.lugar}`);
       } else {
         L.push(`- 📏 ${tituloEv(ev)}${ev.hora ? ` ${horaCorta(ev.hora)}h` : ''}`);
