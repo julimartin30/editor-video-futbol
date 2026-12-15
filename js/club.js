@@ -1,19 +1,19 @@
 // Gestión del equipo: selección de equipo, calendario, eventos (partido,
 // entrenamiento, pliegues), plantilla, semanas y ejercicios. El editor de vídeo
 // (app.js) es la sección «Análisis de vídeo».
-import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.8';
-import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.8';
-import { deducir as repoGitHub } from './github.js?v=2026-12-15.8';
-import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.8';
+import { almacen, almacenLocal } from './almacen.js?v=2026-12-15.9';
+import { nube, pedirAcceso, htmlCuenta, accionCuenta, pintarCompartir, ofrecerSubida, abrirActivacion } from './acceso.js?v=2026-12-15.9';
+import { deducir as repoGitHub } from './github.js?v=2026-12-15.9';
+import { $, $$, esc, uid, fmt } from './util.js?v=2026-12-15.9';
 import {
   modal, abrirModal, cerrarModal, aviso, POSICIONES, ordenDorsal, avatarJug, reducirImagen,
   iso, deIso, sumarDias, lunesDe, hoy, semanaIso, MESES, DIAS, fechaLarga, fechaCorta, edad, anioNac, lesionActual,
-} from './ui.js?v=2026-12-15.8';
-import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.8';
-import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.8';
-import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.8';
-import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.8';
-import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.8';
+} from './ui.js?v=2026-12-15.9';
+import { mostrarAnalisis, crearAnalisis, abrirProyecto } from './app.js?v=2026-12-15.9';
+import { svgPista, editorPizarra } from './pizarra.js?v=2026-12-15.9';
+import { leerCalendarioPdf, equipoParecido, claveNombre } from './calendario-pdf.js?v=2026-12-15.9';
+import { leerMinutosPdf } from './minutos-pdf.js?v=2026-12-15.9';
+import { htmlPizarraVista, montarPizarra, pararPizarra } from './pizarra-vista.js?v=2026-12-15.9';
 
 // ---------------------------------------------------------------------------
 // Catálogos
@@ -1470,6 +1470,12 @@ function abrirEvento(ev, est = {}) {
       if (w.fuera.includes(id)) w.fuera = w.fuera.filter((x) => x !== id); else w.extra.push(id);
       return pintar();
     }
+    if (e.target.dataset.tact && e.target.value) {
+      const t = e.target.value, k = e.target.dataset.tact;
+      if (k === 'objGeneral') w.objGeneral = w.objGeneral.trim() ? `${w.objGeneral.trim()} · ${t}` : t;
+      else w.objEspecificos = [...puntos(w.objEspecificos), t].join('\n');
+      return pintar();
+    }
     if (e.target.dataset.convOtro != null && e.target.value) { w.conv.jugadores.push(e.target.value); contarConv(); return pintar(); }
     if (e.target.dataset.selk != null) { sel.tipo = e.target.value; $('#sel-res').innerHTML = htmlResultadosSel(sel); }
   });
@@ -1659,13 +1665,27 @@ function htmlResultadosSel(sel) {
     ${miniEj(ej)}<span class="sel-nombre">${esc(ej.nombre)}</span><span class="tipo-chip">${esc(ej.tipo || '')}</span>${ej.duracion ? `<span class="sel-min">${ej.duracion}′</span>` : ''}<span class="sel-mas">＋</span></button>`).join('');
 }
 
+/** Desplegable para tomar un objetivo de los contenidos tácticos anotados en las semanas (primero la de la sesión). */
+function htmlTactSel(w, campo) {
+  const l0 = w.fecha ? lunesDe(w.fecha) : null;
+  const usados = new Set(campo === 'objGeneral' ? [] : puntos(w.objEspecificos).map((x) => x.toLowerCase()));
+  const grupos = [...semanas.values()].filter((x) => puntos(x.tactico).length)
+    .sort((a, b) => (b.lunes === l0) - (a.lunes === l0) || b.lunes.localeCompare(a.lunes)).slice(0, 8)
+    .map((x) => [x, puntos(x.tactico).filter((t) => !usados.has(t.toLowerCase()))]).filter(([, ps]) => ps.length);
+  if (!grupos.length) return '';
+  return `<select class="tact-sel" data-tact="${campo}" aria-label="Elegir de los contenidos tácticos"><option value="">＋ De los contenidos tácticos…</option>
+    ${grupos.map(([x, ps]) => `<optgroup label="${x.lunes === l0 ? 'Esta semana · ' : ''}S${semanaIso(x.lunes)} · ${fechaCorta(x.lunes)}">${ps.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+}
+
 function htmlSesionEd(w, sel) {
   const hs = horarios(w);
   return `
     ${htmlConvEd(w, sel)}
     <h4 class="sec-t sec-barra">Objetivos</h4>
     <label class="campo"><span>Objetivos generales</span><input data-e="objGeneral" value="${esc(w.objGeneral)}" maxlength="160" placeholder="MdJ ofensivo: ataque 3-1"></label>
+    ${htmlTactSel(w, 'objGeneral')}
     <div class="campo"><span>Objetivos específicos</span>${htmlLista('objEspecificos', w.objEspecificos, 'Fijar al pívot rival con el cierre')}</div>
+    ${htmlTactSel(w, 'objEspecificos')}
     <div class="sesion-cab sec-barra"><h4>Contenidos</h4><span class="ses-total" id="ses-total">${totalSesion(w)}</span></div>
     ${FASES.map((fase) => {
       const its = w.ejercicios.map((it, i) => [it, i]).filter(([it]) => it.fase === fase);

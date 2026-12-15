@@ -844,3 +844,7 @@ body.pzv-completa-on #btn-mas { display: none; }
 .ses-extra input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--marcador); margin: 0; }
 .ses-extra input[type=time] { width: 120px; padding: 4px 6px; }
 .ses-extra input[type=time]:disabled { opacity: .45; }
+
+/* Objetivos tomados de los contenidos tácticos */
+.tact-sel { display: block; width: auto; max-width: 100%; margin: -4px 0 12px; font-size: 13px; padding: 4px 8px; }
+.campo + .tact-sel[data-tact=objEspecificos] { margin-left: 20px; }
